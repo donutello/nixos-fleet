@@ -11,7 +11,7 @@ let
   cfg = config.homelab.backup;
   hostName = config.networking.hostName;
   secretFile = host: name: secrets + "/${host}/${name}.age";
-  restPort = 8000;
+  restPort = 8001;
   repositoryDirectory = "/var/lib/restic";
   databaseNames = lib.sort lib.lessThan (lib.unique (config.homelab.database.databases or [ ]));
   databaseDumpCommands = lib.concatMapStrings (
@@ -114,9 +114,8 @@ in
       # Index uploads can be far larger than ordinary packs, but the receiver still needs a finite ceiling.
       clientMaxBodySize = "1g";
       logRequestTarget = true;
-      # Streaming large uploads over HTTP/1.1 avoids spooling a second copy on the proxy.
+      # Streaming large uploads avoids spooling a second copy on the proxy.
       extraConfig = ''
-        proxy_http_version 1.1;
         proxy_request_buffering off;
       '';
       port = restPort;

@@ -88,9 +88,9 @@ in
     };
 
     services = {
-      nginx.virtualHosts.${officeHost}.locations."/".proxyPass =
-        # The packaged module always defines this location; the fleet proxy must win so its header and upload policies apply.
-        lib.mkForce "http://127.0.0.1:${toString config.services.onlyoffice.port}";
+      # The packaged module names this location's target itself, and nginx refuses a second one. The fleet proxy's headers and upload
+      # limit still apply to it.
+      nginx.virtualHosts.${officeHost}.locations."/".proxyPass = lib.mkForce null;
 
       onlyoffice = {
         enable = true;

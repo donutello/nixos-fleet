@@ -50,16 +50,18 @@ let
       rm -rf "$staging"
       mkdir -p "$staging/clip" "$staging/facial-recognition"
       trap 'rm -rf "$staging"' EXIT
+      # The service's user has no home folder to keep a cache in.
+      export HF_HOME="$staging/.huggingface"
 
       hf download ${clipModel.repository} \
         --revision ${clipModel.revision} \
         --local-dir "$staging/clip/${clipModel.name}" \
-        --exclude '*.armnn' '*.rknn'
+        --exclude '*.armnn' --exclude '*.rknn'
 
       hf download ${facialModel.repository} \
         --revision ${facialModel.revision} \
         --local-dir "$staging/facial-recognition/${facialModel.name}" \
-        --exclude '*.armnn' '*.rknn'
+        --exclude '*.armnn' --exclude '*.rknn'
 
       sha256sum --check --status <<EOF
       ${clipModel.hashes.textual}  $staging/clip/${clipModel.name}/textual/model.onnx
@@ -105,7 +107,6 @@ in
         # Streaming avoids spooling a second copy of a large upload on the proxy.
         extraConfig = ''
           client_body_timeout 10m;
-          proxy_http_version 1.1;
           proxy_request_buffering off;
         '';
         inherit port;

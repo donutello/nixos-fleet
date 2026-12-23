@@ -251,6 +251,9 @@ in
             (containerModule person box)
           ];
         };
+        # The host connects the box's network only once the box is ready, and its services need the network to get there. So it
+        # is ready as soon as it runs.
+        extraFlags = [ "--notify-ready=no" ];
         inherit (box) hostAddress;
         localAddress = box.address;
         privateNetwork = true;
@@ -333,7 +336,6 @@ in
         bind-dynamic = true;
         listen-address = lib.mapAttrsToList (_: box: box.hostAddress) cfg.boxes;
         no-hosts = true;
-        resolv-file = "/run/systemd/resolve/resolv.conf";
       };
     };
 

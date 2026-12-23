@@ -170,10 +170,22 @@ in
     ];
 
     boot = {
-      # A softdep is shadowed by nvidia's own rule. The install rule loads the unlock first but still loads nvidia if it fails.
+      # A softdep is shadowed by nvidia's own rule. The install rules load the unlock first but still load the driver if it fails.
+      # Each of the driver's modules needs one: a module that arrives as another's dependency skips its own rule.
       extraModprobeConfig = lib.mkIf (unlockPackages != [ ]) ''
         options gpu_unlock targets=all
-        install nvidia ${pkgs.kmod}/bin/modprobe gpu_unlock; ${pkgs.kmod}/bin/modprobe --ignore-install nvidia $CMDLINE_OPTS
+        ${lib.concatMapStringsSep "\n"
+          (
+            module:
+            "install ${module} ${pkgs.kmod}/bin/modprobe gpu_unlock; ${pkgs.kmod}/bin/modprobe --ignore-install ${module} $CMDLINE_OPTS"
+          )
+          [
+            "nvidia"
+            "nvidia_drm"
+            "nvidia_modeset"
+            "nvidia_uvm"
+          ]
+        }
       '';
       extraModulePackages = unlockPackages;
       kernelModules = lib.optional hasI915 "i915";
@@ -185,6 +197,8 @@ in
 
     hardware = {
       firmware = map (package: package.firmware) unlockPackages;
+      # Programs look for the driver's libraries in /run/opengl-driver, also on a machine without a screen.
+      graphics.enable = lib.mkIf hasNvidia true;
       nvidia = {
         nvidiaPersistenced = hasNvidia;
         # The channel's default package is already the unpatched open production driver.
@@ -316,12 +330,14 @@ in
         };
       };
 
-      nvidia-container-toolkit-cdi-generator = lib.mkIf configuredNvidia {
-        enable = hasNvidia;
-        unitConfig = lib.mkIf (allNvidiaDevices != [ ]) {
-          ConditionPathExists = allNvidiaDevices;
-        };
-      };
+      nvidia-container-toolkit-cdi-generator =
+        lib.mkIf (configuredNvidia && config.hardware.nvidia-container-toolkit.enable)
+          {
+            enable = hasNvidia;
+            unitConfig = lib.mkIf (allNvidiaDevices != [ ]) {
+              ConditionPathExists = allNvidiaDevices;
+            };
+          };
 
       # udev makes the cards' nodes after the driver has loaded. A unit whose condition looks before that is skipped for good.
       nvidia-device-files = lib.mkIf hasNvidia {

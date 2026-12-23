@@ -146,6 +146,8 @@ in
               "Failed password for invalid user %{DATA:sshd_user} from %{IP:sshd_client_ip} port %{NUMBER:sshd_client_port} ssh2"
               "Failed password for %{DATA:sshd_user} from %{IP:sshd_client_ip} port %{NUMBER:sshd_client_port} ssh2"
               "Invalid user %{DATA:sshd_user} from %{IP:sshd_client_ip}"
+              # With passwords off, this is all that a guess at an existing name leaves in the log.
+              "(Connection (closed|reset) by|Disconnected from) authenticating user %{DATA:sshd_user} %{IP:sshd_client_ip} port %{NUMBER:sshd_client_port} \\[preauth\\]"
               "error: maximum authentication attempts exceeded for %{DATA:sshd_user} from %{IP:sshd_client_ip} port %{NUMBER:sshd_client_port} ssh2"
             ];
             onsuccess = "next_stage";

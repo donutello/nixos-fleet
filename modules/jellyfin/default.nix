@@ -256,15 +256,15 @@ in
           LIBVA_DRIVER_NAME = "iHD";
         };
         preStart = lib.mkBefore ''
-          install -d -m 0700 -o ${jellyfin.user} -g ${jellyfin.group} ${lib.escapeShellArg jellyfin.configDir}
+          install -d -m 0700 ${lib.escapeShellArg jellyfin.configDir}
 
           # Seeding only an absent network file preserves the first-start wizard and later administrative changes.
           if [ ! -e ${lib.escapeShellArg "${jellyfin.configDir}/network.xml"} ]; then
-            install -m 0640 -o ${jellyfin.user} -g ${jellyfin.group} ${networkConfig} ${lib.escapeShellArg "${jellyfin.configDir}/network.xml"}
+            install -m 0640 ${networkConfig} ${lib.escapeShellArg "${jellyfin.configDir}/network.xml"}
           fi
 
           if [ ! -e ${lib.escapeShellArg "${jellyfin.configDir}/system.xml"} ]; then
-            install -m 0640 -o ${jellyfin.user} -g ${jellyfin.group} ${systemConfig} ${lib.escapeShellArg "${jellyfin.configDir}/system.xml"}
+            install -m 0640 ${systemConfig} ${lib.escapeShellArg "${jellyfin.configDir}/system.xml"}
           fi
 
           # The package lock is the only updater. Empty repositories and triggers stop catalogue fetches and automatic plugin installs without disabling metadata providers.
@@ -273,45 +273,44 @@ in
             --delete '/ServerConfiguration/QuickConnectAvailable' \
             --subnode '/ServerConfiguration' -t elem -n QuickConnectAvailable -v true \
             ${lib.escapeShellArg "${jellyfin.configDir}/system.xml"}
-          chown ${lib.escapeShellArg "${jellyfin.user}:${jellyfin.group}"} ${lib.escapeShellArg "${jellyfin.configDir}/system.xml"}
           chmod 0640 ${lib.escapeShellArg "${jellyfin.configDir}/system.xml"}
 
-          install -d -m 0700 -o ${jellyfin.user} -g ${jellyfin.group} ${lib.escapeShellArg "${jellyfin.configDir}/ScheduledTasks"}
-          install -m 0640 -o ${jellyfin.user} -g ${jellyfin.group} ${pluginUpdateTaskConfig} ${lib.escapeShellArg "${jellyfin.configDir}/ScheduledTasks/f9b057c0-54e9-e6da-ee4a-88ffd146a403.js"}
+          install -d -m 0700 ${lib.escapeShellArg "${jellyfin.configDir}/ScheduledTasks"}
+          install -m 0640 ${pluginUpdateTaskConfig} ${lib.escapeShellArg "${jellyfin.configDir}/ScheduledTasks/f9b057c0-54e9-e6da-ee4a-88ffd146a403.js"}
 
           ${lib.optionalString (!cfg.transcodeOnCard) ''
             # Removing the card must also remove its encoding permissions from an existing state directory.
-            install -m 0640 -o ${jellyfin.user} -g ${jellyfin.group} ${processorEncodingConfig} ${lib.escapeShellArg "${jellyfin.configDir}/encoding.xml"}
+            install -m 0640 ${processorEncodingConfig} ${lib.escapeShellArg "${jellyfin.configDir}/encoding.xml"}
           ''}
 
-          install -d -m 0750 -o ${jellyfin.user} -g ${jellyfin.group} \
+          install -d -m 0750 \
             ${lib.escapeShellArg "${jellyfin.dataDir}/plugins"} \
             ${lib.escapeShellArg "${jellyfin.dataDir}/plugins/configurations"}
 
           # Upstream upgrades require a fresh directory because old bundled assemblies must not survive beside new ones.
           rm -rf ${lib.escapeShellArg oidcPluginDirectory}
-          install -d -m 0750 -o ${jellyfin.user} -g ${jellyfin.group} ${lib.escapeShellArg oidcPluginDirectory}
+          install -d -m 0750 ${lib.escapeShellArg oidcPluginDirectory}
           for plugin_file in ${oidcPlugin}/*; do
-            install -m 0640 -o ${jellyfin.user} -g ${jellyfin.group} \
+            install -m 0640 \
               "$plugin_file" "${oidcPluginDirectory}/$(basename "$plugin_file")"
           done
 
           # The plugin writes discovery pins into its configuration; replacing that file on every start would return each login to trust-on-first-use.
           if [ ! -e ${lib.escapeShellArg oidcConfiguration} ]; then
-            install -m 0600 -o ${jellyfin.user} -g ${jellyfin.group} ${oidcConfig} ${lib.escapeShellArg oidcConfiguration}
+            install -m 0600 ${oidcConfig} ${lib.escapeShellArg oidcConfiguration}
           fi
 
           rm -rf ${lib.escapeShellArg openSubtitlesPluginDirectory}
-          install -d -m 0750 -o ${jellyfin.user} -g ${jellyfin.group} ${lib.escapeShellArg openSubtitlesPluginDirectory}
-          install -m 0640 -o ${jellyfin.user} -g ${jellyfin.group} \
+          install -d -m 0750 ${lib.escapeShellArg openSubtitlesPluginDirectory}
+          install -m 0640 \
             ${lib.escapeShellArg "${openSubtitlesPlugin}/Jellyfin.Plugin.OpenSubtitles.dll"} \
             ${lib.escapeShellArg "${openSubtitlesPluginDirectory}/Jellyfin.Plugin.OpenSubtitles.dll"}
-          install -m 0640 -o ${jellyfin.user} -g ${jellyfin.group} \
+          install -m 0640 \
             ${lib.escapeShellArg "${openSubtitlesPlugin}/meta.json"} \
             ${lib.escapeShellArg "${openSubtitlesPluginDirectory}/meta.json"}
 
           # Jellyfin rewrites this file when credentials fail or an administrator saves it, so the secret is copied rather than linked.
-          install -m 0600 -o ${jellyfin.user} -g ${jellyfin.group} \
+          install -m 0600 \
             ${lib.escapeShellArg config.age.secrets.open-subtitles.path} \
             ${lib.escapeShellArg openSubtitlesConfiguration}
         '';

@@ -52,6 +52,9 @@ in
 
     boot.supportedFilesystems = [ "bcachefs" ];
 
+    # PostgreSQL opens a database only while the locale it was created with is installed.
+    i18n.defaultLocale = "en_GB.UTF-8";
+
     networking = {
       firewall = {
         checkReversePath = "loose";
@@ -59,6 +62,8 @@ in
       };
       # DHCP's resolver sorts first with the scripted backend, leaving a domestic resolver for a router that stops answering.
       nameservers = [ "77.88.8.8" ];
+      # An IPv6 link address arrives first and reaches nothing; downloads at boot started on it and failed.
+      dhcpcd.wait = "ipv4";
       nftables.enable = true;
       inherit timeServers;
     };

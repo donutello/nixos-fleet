@@ -68,6 +68,9 @@ let
       );
       install = pkgs.writeShellScript "agent-memory-install-${person}" ''
         set -eu
+        # The worker starts only after this, so a lock found here is from a box that was stopped halfway, and the installer
+        # would wait a minute and a half for it.
+        rm -f "$HOME/.claude-mem/spawn.lock"
         # The installer copies its own files with their modes and then edits the copies, which the store's read-only
         # ones refuse, so it gets a writable copy of itself.
         chmod -R u+w "$HOME/.claude/plugins" 2>/dev/null || true
@@ -197,7 +200,8 @@ let
               HOME = devbox.home;
               TMPDIR = "/tmp";
             };
-            path = workerTools;
+            # The installer registers its hooks through the agents' own commands.
+            path = workerTools ++ [ "/run/current-system/sw" ];
             serviceConfig = {
               ExecStart = install;
               Group = "users";
