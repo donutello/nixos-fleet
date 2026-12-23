@@ -88,6 +88,8 @@ let
         "vllm/models/qwen4_exp/nvidia/low_latency_gemm.py" =
           "sha256-LaJFqkV8skQyqtf2Jh6dWoaqPfOeFat6RQUeV93RBWA=";
         "vllm/models/qwen4_exp/nvidia/model.py" = "sha256-FDwLnjfMvYKcfkD3LAPDrf5nwoufloBCf51/Ahqpy3I=";
+        "vllm/v1/worker/gpu/spec_decode/rejection_sampler_utils.py" =
+          "sha256-7x1AvzEUDrZEqPO3oAM3MgnWqOKX8FnnDqZs9JctjZA=";
       };
     in
     pkgs.runCommand "main-model-vllm-overlay" { nativeBuildInputs = [ pkgs.patch ]; } ''
@@ -97,6 +99,8 @@ let
       for patch in ${recipe}/overlay/patches/*.diff; do
         patch -s -p1 -d "$out" < "$patch"
       done
+      # vllm-project/vllm#66048: rejected drafts could read past a request's logits and kill the worker. A newer image has it.
+      patch -s -p1 -d "$out" < ${./rejection-sampler-race.patch}
       cp ${recipe}/overlay/files/sm80_hc.py $out/vllm/models/qwen4_exp/nvidia/
       cp ${recipe}/overlay/files/sm80_route.py $out/vllm/models/qwen4_exp/nvidia/
       cp ${recipe}/overlay/files/sm80_se.py $out/vllm/models/qwen4_exp/nvidia/
@@ -112,6 +116,7 @@ let
     "vllm/models/qwen4_exp/nvidia/sm80_hc.py"
     "vllm/models/qwen4_exp/nvidia/sm80_route.py"
     "vllm/models/qwen4_exp/nvidia/sm80_se.py"
+    "vllm/v1/worker/gpu/spec_decode/rejection_sampler_utils.py"
   ];
 
   p2pScript = pkgs.writeText "main-model-p2p-check.py" ''
