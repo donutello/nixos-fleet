@@ -153,6 +153,15 @@ let
     done
   '';
 
+  # Services that run before the disks are mounted trigger these too. The default dependencies would then pull the
+  # mounts in again, and with them the service that just ended, until systemd gives up on the mount and on the boot.
+  afterBoot = {
+    after = [ "sysinit.target" ];
+    before = [ "shutdown.target" ];
+    conflicts = [ "shutdown.target" ];
+    unitConfig.DefaultDependencies = false;
+  };
+
   declaredMounts = lib.sort lib.lessThan (
     lib.mapAttrsToList (_: fileSystem: fileSystem.mountPoint) (
       lib.filterAttrs (
@@ -222,7 +231,8 @@ in
             ExecStart = "${postAlert}/bin/post-alert unit-failed \"%i\"";
             Type = "oneshot";
           };
-        };
+        }
+        // afterBoot;
 
         alert-firmware = {
           description = "Post newly pending firmware versions";
@@ -246,7 +256,8 @@ in
             ExecStart = "${postAlert}/bin/post-alert unit-succeeded \"%i\"";
             Type = "oneshot";
           };
-        };
+        }
+        // afterBoot;
 
         # Reading pending updates is local; fresh metadata arrives only through the refresh job.
         fwupd-refresh.onSuccess = [ "alert-firmware.service" ];
