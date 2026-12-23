@@ -170,22 +170,8 @@ in
     ];
 
     boot = {
-      # A softdep is shadowed by nvidia's own rule. The install rules load the unlock first but still load the driver if it fails.
-      # Each of the driver's modules needs one: a module that arrives as another's dependency skips its own rule.
       extraModprobeConfig = lib.mkIf (unlockPackages != [ ]) ''
         options gpu_unlock targets=all
-        ${lib.concatMapStringsSep "\n"
-          (
-            module:
-            "install ${module} ${pkgs.kmod}/bin/modprobe gpu_unlock; ${pkgs.kmod}/bin/modprobe --ignore-install ${module} $CMDLINE_OPTS"
-          )
-          [
-            "nvidia"
-            "nvidia_drm"
-            "nvidia_modeset"
-            "nvidia_uvm"
-          ]
-        }
       '';
       extraModulePackages = unlockPackages;
       kernelModules = lib.optional hasI915 "i915";
@@ -321,6 +307,28 @@ in
         unitConfig = lib.mkIf (mainDevices != [ ]) {
           ConditionPathExists = mainDevices;
         };
+      };
+
+      # The unlock needs the card before the driver takes it. A modprobe rule loses that race: udev and other modules pull the driver
+      # in past it.
+      gpu-unlock = lib.mkIf (unlockPackages != [ ]) {
+        after = [ "gpu-bar-fit.service" ];
+        before = [
+          "systemd-modules-load.service"
+          "systemd-udev-trigger.service"
+        ];
+        description = "Unlock the compute cards before their driver loads";
+        restartIfChanged = false;
+        serviceConfig = {
+          ExecStart = "${pkgs.kmod}/bin/modprobe gpu_unlock";
+          RemainAfterExit = true;
+          Type = "oneshot";
+        };
+        unitConfig = {
+          ConditionPathExists = "!/sys/module/nvidia";
+          DefaultDependencies = false;
+        };
+        wantedBy = [ "sysinit.target" ];
       };
 
       llama-swap = lib.mkIf configuredHelper {

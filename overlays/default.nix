@@ -34,6 +34,18 @@
           ];
         };
 
+      # From 12.11.3 on, a server with several disks shows an empty screen for more than three minutes before the menu.
+      # Remove this when a newer version shows it at once.
+      limine = prev.limine.overrideAttrs (
+        finalAttrs: _: {
+          version = "12.5.2";
+          src = final.fetchurl {
+            url = "https://github.com/Limine-Bootloader/Limine/releases/download/v${finalAttrs.version}/limine-${finalAttrs.version}.tar.gz";
+            hash = "sha256-F4B4EzbWkMVR/FMFYEtMPj10mfbOvFBL+gzaO3EiE8E=";
+          };
+        }
+      );
+
       nextcloud35Packages = prev.nextcloud35Packages.overrideScope (
         _: super: {
           apps = super.apps // {

@@ -250,6 +250,10 @@ in
       };
     };
 
+    # Until its first administrator exists, Jellyfin lets any visitor become it. The other two prefixes are its old names for the root.
+    services.nginx.virtualHosts."media.${fleet.domain}".locations."~* ^/((emby|mediabrowser)/)*startup(/|$)".return =
+      "403";
+
     systemd = {
       services.jellyfin = {
         environment = lib.mkIf cfg.transcodeOnCard {

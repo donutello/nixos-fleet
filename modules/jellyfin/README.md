@@ -235,29 +235,23 @@ but it does not prevent Jellyfin from starting or playing files already present.
 
 ## Create the first administrator
 
-Do this before the router forwards public HTTP and HTTPS to the importing host.
+The public name refuses the wizard's pages, because Jellyfin lets any visitor of them become the administrator.
 
-1. From a machine on that host's LAN, or connected through its administrator VPN entrance, temporarily map the media
-   service name to the host's fixed address. As root on the client machine:
+1. On your own computer, open a tunnel to the media host and leave it running:
 
    ```sh
-   read -rp 'Fixed address of the media host: ' media_address
-   read -rp 'Fleet domain: ' domain
-   cp --remove-destination /etc/static/hosts /etc/hosts && chmod u+w /etc/hosts
-   printf '%s %s\n' "$media_address" "media.${domain}" >> /etc/hosts
-   printf 'Open https://media.%s\n' "$domain"
+   read -rp 'Media host, as ssh knows it: ' media_host
+   ssh -N -L 8096:127.0.0.1:8096 "$media_host"
    ```
 
-2. Open the printed HTTPS URL. Before the first successful ACME issuance, nginx uses its temporary self-signed
-   certificate, so the browser warning is expected for this bootstrap visit. Keep the service name in the URL rather
-   than substituting the address.
+2. Open <http://localhost:8096> in that computer's browser.
 
 3. Complete Jellyfin's first-start wizard:
 
    - **Welcome to Jellyfin!** Choose the server name and preferred display language, then **Next**.
    - **Tell us about yourself** — create the administrator with a unique username that is not any person's Kanidm
-     short name and a strong password, confirm the password, then **Next**. Keep this credential in Vaultwarden. Do
-     not leave this page unclaimed while enabling public forwarding.
+     short name and a strong password, confirm the password, then **Next**. Keep this credential in
+     Vaultwarden.
    - **Set up your media libraries** — add the two libraries from the table above, with the appropriate film or series
      content type. Use the importing host's configured `homelab.media.libraryRoot` value to locate their exact
      folders.
@@ -275,9 +269,7 @@ Do this before the router forwards public HTTP and HTTPS to the importing host.
    sign-in and one Quick Connect authorization. Check that an administrator receives administration only through
    `jellyfin-admins`.
 
-6. Put the system's own file back with `ln -sfn /etc/static/hosts /etc/hosts`. Only after the administrator can log in may the router's public web-port
-   forwarding be enabled. The temporary certificate is replaced by the real ACME certificate after issuance
-   succeeds.
+6. Close the tunnel.
 
 ## Correct a wrong match
 
