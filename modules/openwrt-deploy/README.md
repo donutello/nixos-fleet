@@ -39,8 +39,12 @@ directory name under `hosts/`:
 : "${ROUTER:?set ROUTER to the router's host-directory name}"
 nix build ".#nixosConfigurations.${ROUTER}.config.router.outputs.image" --out-link router-image
 nix build ".#nixosConfigurations.${ROUTER}.config.router.outputs.deploy" --out-link router-deploy
+sudo "./router-deploy/bin/router-deploy-${ROUTER}" --check secrets/
 sudo "./router-deploy/bin/router-deploy-${ROUTER}" secrets/
 ```
+
+`--check` decrypts and renders everything without contacting the router. Run it before a flash too: afterwards a refused secret
+leaves the home offline.
 
 OpenWrt changes its package lists within a release, so an image that built last week may stop with a hash mismatch. Take the image
 builder's newest checksums, `nix flake update openwrt-imagebuilder` in the base, and build again.
@@ -151,7 +155,7 @@ configuration. Routers have no agenix identities of their own. Their files open 
 identity and every admin's fleet key, as declared by the fleet's secrets list.
 
 `router.secrets` maps every placeholder in the rendered configuration to a relative `.age` file. A mapping with
-no `variable` uses the whole decrypted file, which must contain one line without a trailing newline. A mapping
+no `variable` uses the whole decrypted file, which must contain one line. A mapping
 with `variable` selects an `UPPER_SNAKE=value` assignment from a multi-value file. `homeRouter.secretFiles` lists
 the corresponding checkout files.
 
@@ -220,7 +224,7 @@ wg pubkey < entrance.key > entrance.pub
 
 Then:
 
-1. Replace the entrance private-key secret with the exact contents of `entrance.key`, without adding a newline.
+1. Replace the entrance private-key secret with the contents of `entrance.key`.
 2. Deploy the router.
 3. Put the contents of `entrance.pub` in every phone's server-peer configuration before relying on the entrance
    again.

@@ -959,11 +959,14 @@ in
             settings = {
               _type = "settings";
               bootstrap_dns_server = "77.88.8.8";
+              # These settings replace the package's own, and without this path or the interval podkop doesn't start.
+              config_path = "/etc/sing-box/config.json";
               dns_server = "77.88.8.8";
               dns_type = "udp";
               enable_yacd = true;
               enable_yacd_wan_access = false;
               service_listen_address = routerAddress;
+              update_interval = "1d";
             };
           };
 

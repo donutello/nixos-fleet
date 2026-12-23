@@ -217,9 +217,11 @@ let
 
                 variable = mapping["variable"]
                 if variable is None:
+                    # Editors and most tools end a file with a newline.
+                    text = text.removesuffix("\n")
                     if "\n" in text or "\r" in text:
                         raise DeploymentError(
-                            f"{placeholder}: whole-file secret contains a newline"
+                            f"{placeholder}: whole-file secret has more than one line"
                         )
                     values[placeholder] = text
                     continue
@@ -456,10 +458,22 @@ let
             command = package_install_command(settings, staged, True)
             if command is None:
                 return
+            # The image builder marks its own packages as incomplete and apk counts them as errors, so its status is never 0.
             # What the image already has needs no package index; anything newer does, and the internet with it.
-            result = remote(ssh, f"{command} || {{ apk update && {command}; }}", timeout=180)
-            require_remote(result, "the package transaction is not available")
+            script = "\n".join(
+                [
+                    f"try() {{ out=$({command} 2>&1); }}",
+                    "failed() { echo \"$out\" | grep -q ERROR: || ! echo \"$out\" | grep -q ' packages$'; }",
+                    "try",
+                    "if failed; then apk update; try; fi",
+                    'echo "$out"',
+                    "! failed",
+                ]
+            )
+            result = remote(ssh, script, timeout=180)
             output = (result.stdout + result.stderr).decode("utf-8", errors="replace")
+            if result.returncode != 0:
+                raise DeploymentError(f"the packages cannot be installed:\n{output}")
             # Existing-package replacements cannot be restored from an old configuration archive.
             if re.search(r"\b(upgrading|downgrading|replacing)\b", output, re.IGNORECASE):
                 raise DeploymentError(
@@ -613,7 +627,18 @@ let
 
             install = package_install_command(settings, staged, False)
             if install is not None:
-                lines.append(install)
+                lines.append(f"{install} >&2 || true")
+                # Its status says nothing (see the preflight), so what counts is what is there afterwards.
+                for package in settings["packages"]:
+                    lines.append(
+                        f"apk info --installed {shlex.quote(package)} >/dev/null || {{ echo '{package} is missing' >&2; exit 1; }}"
+                    )
+                for package in settings["localPackages"]:
+                    name = shlex.quote(Path(package).stem[33:])
+                    lines.append(
+                        f"apk list --installed 2>/dev/null | cut -d' ' -f1 | grep -Fqx {name}"
+                        f" || {{ echo {name} is missing >&2; exit 1; }}"
+                    )
 
             suffix = "\n".join(
                 [
@@ -667,10 +692,16 @@ let
             # The wrapper gives the first.
             parser.add_argument("settings", type=Path, help=argparse.SUPPRESS)
             parser.add_argument("secrets_root", type=Path, help="the checkout's secrets directory")
+            parser.add_argument(
+                "--check",
+                action="store_true",
+                help="only render everything with the real secrets, without the router",
+            )
             arguments = parser.parse_args()
             settings = json.loads(arguments.settings.read_text(encoding="utf-8"))
 
-            check_deployer(settings)
+            if not arguments.check:
+                check_deployer(settings)
             secrets_root = arguments.secrets_root.resolve()
             archive_directory = Path(settings["archiveDirectory"])
             archive_directory.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -690,6 +721,9 @@ let
                 files = declared_files(settings, values)
                 plan = compile_plan(settings, secrets_file)
                 secrets_file.unlink()
+                if arguments.check:
+                    print(f"{settings['name']}: the secrets and settings are complete")
+                    return
 
                 transaction_started = False
                 try:
@@ -706,8 +740,9 @@ let
                         timeout=settings["watchdogTimeout"] + 60,
                     )
                     if result.returncode != 0:
+                        reason = result.stderr.decode("utf-8", errors="replace")[-2000:]
                         raise DeploymentError(
-                            "the transaction did not complete; its rollback is armed"
+                            f"the transaction did not complete; its rollback is armed:\n{reason}"
                         )
                     sys.stderr.write(result.stderr.decode("utf-8", errors="replace"))
                     confirm_deployment(settings, ssh)

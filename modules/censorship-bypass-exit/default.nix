@@ -226,17 +226,21 @@ in
 
     environment.systemPackages = [ allowanceCommand ];
 
-    boot.kernel.sysctl = {
-      # An unattended rented machine returns to its bootloader after a kernel panic.
-      "kernel.panic" = 10;
-      # Keep these hop-band buffers only if an A/B test with and without them shows a throughput or loss benefit.
-      "net.core.netdev_max_backlog" = 4096;
-      "net.core.rmem_default" = 2097152;
-      "net.core.rmem_max" = 16777216;
-      "net.core.wmem_default" = 2097152;
-      "net.core.wmem_max" = 16777216;
-      # Every port hop is another flow, while the default table sized for a small host fills during normal use.
-      "net.netfilter.nf_conntrack_max" = 65536;
+    boot = {
+      # Its table's size can only be set once the module is there.
+      kernelModules = [ "nf_conntrack" ];
+      kernel.sysctl = {
+        # An unattended rented machine returns to its bootloader after a kernel panic.
+        "kernel.panic" = 10;
+        # Keep these hop-band buffers only if an A/B test with and without them shows a throughput or loss benefit.
+        "net.core.netdev_max_backlog" = 4096;
+        "net.core.rmem_default" = 2097152;
+        "net.core.rmem_max" = 16777216;
+        "net.core.wmem_default" = 2097152;
+        "net.core.wmem_max" = 16777216;
+        # Every port hop is another flow, while the default table sized for a small host fills during normal use.
+        "net.netfilter.nf_conntrack_max" = 65536;
+      };
     };
 
     networking = {
