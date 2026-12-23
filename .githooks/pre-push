@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# A formatting failure must block the push instead of being hidden by edits made while the hook runs.
+nix fmt -- --ci
+nix flake check

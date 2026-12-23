@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Site style gallery</title>
+<link rel="stylesheet" href="site.css">
+<style>
+  .pieces { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--space-5); }
+  .pieces > section { display: grid; gap: var(--space-3); align-content: start; }
+  .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); }
+  .charts { align-items: start; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: var(--space-5); }
+  .charts > section { display: grid; gap: var(--space-3); align-content: start; }
+  .plan { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <span class="name">Learn</span>
+  <span class="clock" title="Time left in this block">00:23:41</span>
+  <span class="muted small">until the break, 14:30</span>
+  <div class="seg" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="auto" aria-pressed="true">Auto</button>
+    <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+    <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="index" aria-label="Cards">
+    <span class="label">Big data · cards</span>
+    <a href="#">L1 · What a dataset is <span class="done" aria-label="done">✓</span></a>
+    <a href="#">L2 · Mean and spread <span class="done" aria-label="done">✓</span></a>
+    <a href="#" aria-current="page">L3 · Variance, by hand</a>
+    <a href="#">L4 · k-means, one round <span class="tag new">new</span></a>
+    <a href="#">L5 · PCA on three rows</a>
+    <span class="label">Tasks</span>
+    <a href="#">T3a · Variance of five marks</a>
+    <a href="#">T4a · Recolour six points</a>
+    <span class="label">This page's pieces</span>
+    <a href="#pieces">Controls, tables, code</a>
+    <a href="#charts">Charts and diagrams</a>
+  </nav>
+
+  <main>
+    <section class="fresh" aria-labelledby="fresh-h">
+      <strong id="fresh-h">New since you last looked</strong>
+      <ul>
+        <li><a href="#">L4 · k-means, one round</a>: added by your tutor at 13:52, after T3a took 18 minutes.</li>
+        <li>The plan's last block moved to 16:10, because the first two ran long.</li>
+      </ul>
+    </section>
+
+    <article class="flow">
+      <div class="head">
+        <div class="flow">
+          <p class="label">Big data · theory card</p>
+          <h1>Variance, by hand</h1>
+        </div>
+        <span class="tag info">5 steps · about 10 min</span>
+      </div>
+      <p class="muted">You know: the mean of a list (L2), squaring a number, a sum written out term by term.</p>
+
+      <ol class="steps" aria-label="Steps">
+        <li class="step">
+          <div class="body">
+            <p>Take five test marks: 6, 7, 7, 8, 12. Their mean is (6 + 7 + 7 + 8 + 12) / 5 = <strong>8</strong>.</p>
+          </div>
+          <button class="quiet ask" type="button" aria-label="Ask about this step" title="Ask about this step">?</button>
+        </li>
+        <li class="step">
+          <div class="body">
+            <p>Subtract the mean from each mark. This says how far each one sits from the middle:</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Mark</th><th class="num">Mark − mean</th><th class="num">Squared</th></tr></thead>
+                <tbody>
+                  <tr><td>6</td><td class="num">−2</td><td class="num">4</td></tr>
+                  <tr><td>7</td><td class="num">−1</td><td class="num">1</td></tr>
+                  <tr><td>7</td><td class="num">−1</td><td class="num">1</td></tr>
+                  <tr><td>8</td><td class="num">0</td><td class="num">0</td></tr>
+                  <tr><td>12</td><td class="num">4</td><td class="num">16</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <button class="quiet ask" type="button" aria-label="Ask about this step" title="Ask about this step">?</button>
+        </li>
+        <li class="step">
+          <div class="body">
+            <p>The distances add up to zero (−2 − 1 − 1 + 0 + 4 = 0), so their sum says nothing. Squaring makes every
+              distance positive and makes the far mark, 12, count most.</p>
+            <div class="qa">
+              <p class="q"><span class="who">You asked · 13:40</span>Why square, not just drop the minus?</p>
+              <div class="a"><span class="who">Answer</span><p>Dropping the minus works too: it gives the mean absolute
+                deviation, 1.6 here. Squares are used because the algebra later (step 5 of L5) only works with them.</p></div>
+            </div>
+          </div>
+          <button class="quiet ask" type="button" aria-label="Ask about this step" title="Ask about this step">?</button>
+        </li>
+        <li class="step">
+          <div class="body">
+            <p>Average the squares: (4 + 1 + 1 + 0 + 16) / 5 = <strong>4.4</strong>. That is the variance
+              (дисперсия, <em>variance</em>).</p>
+          </div>
+          <button class="quiet ask" type="button" aria-label="Ask about this step" title="Ask about this step">?</button>
+        </li>
+        <li class="step">
+          <div class="body">
+            <p>Its square root, √4.4 ≈ 2.1, is in marks again: the standard deviation (стандартное отклонение).</p>
+            <pre><code><span class="hljs-keyword">from</span> statistics <span class="hljs-keyword">import</span> pvariance
+<span class="hljs-built_in">print</span>(pvariance([<span class="hljs-number">6</span>, <span class="hljs-number">7</span>, <span class="hljs-number">7</span>, <span class="hljs-number">8</span>, <span class="hljs-number">12</span>]))  <span class="hljs-comment"># 4.4 -> same as by hand</span></code></pre>
+          </div>
+          <button class="quiet ask" type="button" aria-label="Ask about this step" title="Ask about this step">?</button>
+        </li>
+      </ol>
+
+      <div class="finish">
+        <label class="check"><input type="checkbox" id="done-l3"> Mark this card done</label>
+        <span class="muted small">Next: <a href="#">T3a · Variance of five marks</a> opens once you've read this.</span>
+      </div>
+    </article>
+
+    <section class="card flow" aria-labelledby="task-h">
+      <div class="head">
+        <h2 id="task-h">T3a · Variance of five marks</h2>
+        <span class="tag warn">needs an answer</span>
+      </div>
+      <p>The marks are 3, 5, 5, 6, 11. Find the variance and say which mark adds most to it.</p>
+      <div class="field">
+        <label for="answer">Your answer</label>
+        <div class="symbols" role="group" aria-label="Symbols">
+          <button type="button">√</button><button type="button">≈</button><button type="button">≠</button>
+          <button type="button">≤</button><button type="button">≥</button><button type="button">±</button>
+          <span class="gap"></span>
+          <button type="button">²</button><button type="button">³</button><button type="button">σ</button>
+          <button type="button">μ</button><button type="button">∑</button>
+        </div>
+        <textarea id="answer">mean = 6, squares 9, 1, 1, 0, 25 → variance = 36 / 5 = 7.2</textarea>
+      </div>
+      <div class="row">
+        <button class="primary" type="button">Submit</button>
+        <button type="button">Show a hint</button>
+        <button class="quiet" type="button">Give up and see the solution</button>
+      </div>
+      <div class="note ok"><strong>Right: 7.2.</strong>11 adds 25 of the 36, more than all the others together.</div>
+    </section>
+
+    <section id="pieces" class="flow">
+      <h2>Every piece</h2>
+      <p class="muted">Each one below comes from <code>site.css</code> alone; a site adds its own rules after it, built
+        from the same tokens.</p>
+      <div class="pieces">
+        <section class="card">
+          <h3>Buttons and choices</h3>
+          <div class="row">
+            <button class="primary" type="button">Save</button>
+            <button type="button">Cancel</button>
+            <button class="quiet" type="button">Show more</button>
+            <button class="danger" type="button">Delete site</button>
+            <button type="button" disabled>Waiting</button>
+          </div>
+          <div class="seg" role="group" aria-label="View">
+            <button type="button" aria-pressed="true">Cards</button>
+            <button type="button" aria-pressed="false">Tasks</button>
+            <button type="button" aria-pressed="false">Review</button>
+          </div>
+          <label class="field" for="search">Search
+            <input type="search" id="search" placeholder="A card or task by name">
+          </label>
+          <label class="field" for="course">Course
+            <select id="course"><option>Big data</option><option>OOP</option></select>
+          </label>
+          <label class="check"><input type="checkbox" id="c1" checked> Remind me before the session</label>
+        </section>
+
+        <section class="card">
+          <h3>State</h3>
+          <div class="row">
+            <span class="tag">draft</span><span class="tag new">new</span><span class="tag ok">learned</span>
+            <span class="tag warn">over time</span><span class="tag bad">failed check</span><span class="tag info">review</span>
+          </div>
+          <div class="note"><strong>A plain note</strong>The sites box restarts at 04:00.</div>
+          <div class="note ask"><strong>Waits for you</strong>Two answers to look at before the tutor can grade.</div>
+          <div class="note bad"><strong>Push failed</strong>The port is taken; pick another or give it back.</div>
+          <div class="flow">
+            <div class="row"><span class="small">Today's plan</span><span class="small muted num">3 of 5 blocks</span></div>
+            <div class="meter"><span style="width: 60%"></span></div>
+          </div>
+          <div class="row"><span class="clock">00:23:41</span><span class="clock over">+00:04:10</span></div>
+          <div><span class="toast">Saved</span></div>
+        </section>
+
+        <section class="card">
+          <h3>A change to code</h3>
+          <div class="diff">
+            <div class="diff-head"><span>review.py</span><span><span class="plus">+2</span> <span class="minus">−1</span></span></div>
+            <div class="diff-body">
+              <table>
+                <tr><td class="ln">41</td><td class="ln">41</td><td class="sign"> </td><td><code><span class="hljs-keyword">def</span> <span class="hljs-title">due</span>(card, now):</code></td></tr>
+                <tr class="del"><td class="ln">42</td><td class="ln"></td><td class="sign">−</td><td><code>    <span class="hljs-keyword">return</span> card.next &lt; <mark>now + HOURS_4</mark></code></td></tr>
+                <tr class="add"><td class="ln"></td><td class="ln">42</td><td class="sign">+</td><td><code>    <span class="hljs-keyword">return</span> card.next &lt;= <mark>now</mark></code></td></tr>
+                <tr class="add"><td class="ln"></td><td class="ln">43</td><td class="sign">+</td><td><code>    <span class="hljs-comment"># FSRS sets next; no fixed 4 h</span></code></td></tr>
+                <tr class="gap"><td colspan="4">⋯ 12 lines unchanged</td></tr>
+              </table>
+            </div>
+          </div>
+          <p class="small">Inline: <code>learn wait</code>, keys <kbd>Ctrl</kbd> <kbd>Enter</kbd>, a slip <del>x = 5</del> <ins>x = 6</ins>.</p>
+        </section>
+
+        <section class="card">
+          <h3>A thread</h3>
+          <div class="thread unread">
+            <div class="msg"><span class="who">You<span class="at">13:40</span></span><p>Why does step 3 square the distances?</p></div>
+            <div class="msg reply"><span class="who">tutor<span class="at">13:41</span></span><p>So the minus signs stop cancelling out; step 3 now says so.</p></div>
+          </div>
+          <div class="empty"><strong>No reviews due</strong><span class="small">The next one comes up tomorrow at 09:00.</span></div>
+        </section>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Type</th><th class="num">Right on separate days</th><th class="num">Reviews</th><th class="num">Recall at 7 days</th><th>State</th></tr></thead>
+          <tbody>
+            <tr><td>Variance by hand</td><td class="num">2</td><td class="num">5</td><td class="num">86 %</td><td><span class="tag ok">learned</span></td></tr>
+            <tr><td>One k-means round</td><td class="num">0</td><td class="num">1</td><td class="num">–</td><td><span class="tag new">new</span></td></tr>
+            <tr><td>PCA on three rows</td><td class="num">1</td><td class="num">3</td><td class="num">61 %</td><td><span class="tag warn">due today</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section id="charts" class="flow">
+      <h2>Charts and diagrams</h2>
+      <p class="muted">Drawn here by hand to show the colours and the rules; on a site the template's libraries draw
+        them from data. Every chart: a caption that says what to see; values on hover, tap or focus; the data as a table.</p>
+      <div class="charts">
+        <section class="card">
+          <h3>Diverging bar</h3>
+          <figure class="viz">
+            <svg viewBox="0 0 560 210" role="img" aria-label="Distance of each mark from the mean 8: 6 is -2, 7 is -1 twice, 8 is 0, 12 is +4"><line class="grid" x1="180" y1="14" x2="180" y2="194"/><text x="180" y="210" text-anchor="middle">-2</text><line class="grid" x1="230" y1="14" x2="230" y2="194"/><text x="230" y="210" text-anchor="middle">-1</text><line class="grid" x1="280" y1="14" x2="280" y2="194"/><text x="280" y="210" text-anchor="middle">0</text><line class="grid" x1="330" y1="14" x2="330" y2="194"/><text x="330" y="210" text-anchor="middle">+1</text><line class="grid" x1="380" y1="14" x2="380" y2="194"/><text x="380" y="210" text-anchor="middle">+2</text><line class="grid" x1="430" y1="14" x2="430" y2="194"/><text x="430" y="210" text-anchor="middle">+3</text><line class="grid" x1="480" y1="14" x2="480" y2="194"/><text x="480" y="210" text-anchor="middle">+4</text><text class="ink" x="110" y="35" text-anchor="end">6</text><rect x="180" y="20" width="100" height="22" rx="4" style="fill:var(--viz-neg)" class="mark" tabindex="0" data-tip="6: -2 from the mean"/><text class="ink" x="110" y="71" text-anchor="end">7</text><rect x="230" y="56" width="50" height="22" rx="4" style="fill:var(--viz-neg)" class="mark" tabindex="0" data-tip="7: -1 from the mean"/><text class="ink" x="110" y="107" text-anchor="end">7</text><rect x="230" y="92" width="50" height="22" rx="4" style="fill:var(--viz-neg)" class="mark" tabindex="0" data-tip="7: -1 from the mean"/><text class="ink" x="110" y="143" text-anchor="end">8</text><rect x="277" y="128" width="6" height="22" rx="3" style="fill:var(--viz-other)" class="mark" tabindex="0" data-tip="8: 0, right on the mean"/><text class="ink" x="110" y="179" text-anchor="end">12</text><rect x="280" y="164" width="200" height="22" rx="4" style="fill:var(--viz-pos)" class="mark" tabindex="0" data-tip="12: +4 from the mean"/><line class="axis" x1="280" y1="12" x2="280" y2="196" style="stroke:var(--muted)"/></svg>
+            <figcaption>Below the mean in red, above in blue: the distances cancel out, −2 − 1 − 1 + 0 + 4 = 0.</figcaption>
+            <details><summary>Show the data</summary>
+              <div class="table-wrap"><table><thead><tr><th>Mark</th><th>Mark − mean</th></tr></thead><tbody><tr><td class="num">6</td><td>-2</td></tr><tr><td class="num">7</td><td>-1</td></tr><tr><td class="num">7</td><td>-1</td></tr><tr><td class="num">8</td><td>+0</td></tr><tr><td class="num">12</td><td>+4</td></tr></tbody></table></div>
+            </details>
+          </figure>
+        </section>
+        <section class="card">
+          <h3>Emphasis</h3>
+          <figure class="viz">
+            <svg viewBox="0 0 560 220" role="img" aria-label="Squared distances 4, 1, 1, 0, 16; the mark 12 gives 16 of the 22"><line class="grid" x1="60" y1="180.0" x2="550" y2="180.0"/><text x="52" y="184.0" text-anchor="end">0</text><line class="grid" x1="60" y1="142.5" x2="550" y2="142.5"/><text x="52" y="146.5" text-anchor="end">4</text><line class="grid" x1="60" y1="105.0" x2="550" y2="105.0"/><text x="52" y="109.0" text-anchor="end">8</text><line class="grid" x1="60" y1="67.5" x2="550" y2="67.5"/><text x="52" y="71.5" text-anchor="end">12</text><line class="grid" x1="60" y1="30.0" x2="550" y2="30.0"/><text x="52" y="34.0" text-anchor="end">16</text><path d="M80 180 V146.5 Q80 142.5 84 142.5 H140 Q144 142.5 144 146.5 V180 Z" style="fill:var(--viz-other)" class="mark" tabindex="0" data-tip="6: 4 of the 22 squared units (18%)"/><text class="ink" x="112.0" y="198" text-anchor="middle">6</text><path d="M172 180 V174.6 Q172 170.6 176 170.6 H232 Q236 170.6 236 174.6 V180 Z" style="fill:var(--viz-other)" class="mark" tabindex="0" data-tip="7: 1 of the 22 squared units (5%)"/><text class="ink" x="204.0" y="198" text-anchor="middle">7</text><path d="M264 180 V174.6 Q264 170.6 268 170.6 H324 Q328 170.6 328 174.6 V180 Z" style="fill:var(--viz-other)" class="mark" tabindex="0" data-tip="7: 1 of the 22 squared units (5%)"/><text class="ink" x="296.0" y="198" text-anchor="middle">7</text><text class="ink" x="388.0" y="198" text-anchor="middle">8</text><path d="M448 180 V34.0 Q448 30.0 452 30.0 H508 Q512 30.0 512 34.0 V180 Z" style="fill:var(--viz-1)" class="mark" tabindex="0" data-tip="12: 16 of the 22 squared units (73%)"/><text class="ink" x="480.0" y="198" text-anchor="middle">12</text><line class="axis" x1="60" y1="180" x2="550" y2="180"/></svg>
+            <figcaption>One bar carries the point: the far mark, 12, gives 16 of the 22 squared units; the rest stay grey.</figcaption>
+            <details><summary>Show the data</summary>
+              <div class="table-wrap"><table><thead><tr><th>Mark</th><th>Squared distance</th></tr></thead><tbody><tr><td class="num">6</td><td class="num">4</td></tr><tr><td class="num">7</td><td class="num">1</td></tr><tr><td class="num">7</td><td class="num">1</td></tr><tr><td class="num">8</td><td class="num">0</td></tr><tr><td class="num">12</td><td class="num">16</td></tr></tbody></table></div>
+            </details>
+          </figure>
+        </section>
+        <section class="card">
+          <h3>Multi-line</h3>
+          <figure class="viz">
+            <div class="legend"><span><i style="background:var(--viz-1)"></i>Variance by hand</span><span><i style="background:var(--viz-2)"></i>One k-means round</span><span><i style="background:var(--viz-3)"></i>PCA on three rows</span></div>
+            <svg viewBox="0 0 560 240" role="img" aria-label="Recall over 30 days: variance stays near 81 percent, PCA falls to 55, k-means to 43"><line class="grid" x1="44" y1="200.0" x2="418" y2="200.0"/><text x="36" y="204.0" text-anchor="end">40%</text><line class="grid" x1="44" y1="138.7" x2="418" y2="138.7"/><text x="36" y="142.7" text-anchor="end">60%</text><line class="grid" x1="44" y1="77.3" x2="418" y2="77.3"/><text x="36" y="81.3" text-anchor="end">80%</text><line class="grid" x1="44" y1="16.0" x2="418" y2="16.0"/><text x="36" y="20.0" text-anchor="end">100%</text><text x="44.0" y="218" text-anchor="middle">0</text><text x="56.2" y="218" text-anchor="middle">1</text><text x="80.6" y="218" text-anchor="middle">3</text><text x="129.4" y="218" text-anchor="middle">7</text><text x="214.8" y="218" text-anchor="middle">14</text><text x="410.0" y="218" text-anchor="middle">30</text><text x="418" y="234" text-anchor="end">days since learned</text><polyline points="44.0,16.0 56.2,40.5 80.6,52.8 129.4,58.9 214.8,65.1 410.0,74.3" style="fill:none;stroke:var(--viz-1);stroke-width:2;stroke-linejoin:round"/><circle cx="44.0" cy="16.0" r="4" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="Variance by hand, day 0: 100%"/><circle cx="56.2" cy="40.5" r="4" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="Variance by hand, day 1: 92%"/><circle cx="80.6" cy="52.8" r="4" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="Variance by hand, day 3: 88%"/><circle cx="129.4" cy="58.9" r="4" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="Variance by hand, day 7: 86%"/><circle cx="214.8" cy="65.1" r="4" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="Variance by hand, day 14: 84%"/><circle cx="410.0" cy="74.3" r="4" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="Variance by hand, day 30: 81%"/><text class="ink" x="422.0" y="78.3">81% variance</text><polyline points="44.0,16.0 56.2,108.0 80.6,144.8 129.4,163.2 214.8,178.5 410.0,190.8" style="fill:none;stroke:var(--viz-2);stroke-width:2;stroke-linejoin:round"/><circle cx="44.0" cy="16.0" r="4" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="One k-means round, day 0: 100%"/><circle cx="56.2" cy="108.0" r="4" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="One k-means round, day 1: 70%"/><circle cx="80.6" cy="144.8" r="4" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="One k-means round, day 3: 58%"/><circle cx="129.4" cy="163.2" r="4" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="One k-means round, day 7: 52%"/><circle cx="214.8" cy="178.5" r="4" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="One k-means round, day 14: 47%"/><circle cx="410.0" cy="190.8" r="4" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="One k-means round, day 30: 43%"/><text class="ink" x="422.0" y="194.8">43% k-means</text><polyline points="44.0,16.0 56.2,77.3 80.6,111.1 129.4,135.6 214.8,147.9 410.0,154.0" style="fill:none;stroke:var(--viz-3);stroke-width:2;stroke-linejoin:round"/><circle cx="44.0" cy="16.0" r="4" style="fill:var(--viz-3);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="PCA on three rows, day 0: 100%"/><circle cx="56.2" cy="77.3" r="4" style="fill:var(--viz-3);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="PCA on three rows, day 1: 80%"/><circle cx="80.6" cy="111.1" r="4" style="fill:var(--viz-3);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="PCA on three rows, day 3: 69%"/><circle cx="129.4" cy="135.6" r="4" style="fill:var(--viz-3);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="PCA on three rows, day 7: 61%"/><circle cx="214.8" cy="147.9" r="4" style="fill:var(--viz-3);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="PCA on three rows, day 14: 57%"/><circle cx="410.0" cy="154.0" r="4" style="fill:var(--viz-3);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="PCA on three rows, day 30: 55%"/><text class="ink" x="422.0" y="158.0">55% PCA</text><line class="axis" x1="44" y1="200" x2="418" y2="200"/></svg>
+            <figcaption>How much is remembered, by type: k-means fades fastest, so it comes back in review soonest.</figcaption>
+            <details><summary>Show the data</summary>
+              <div class="table-wrap"><table><thead><tr><th>Day</th><th>Variance by hand</th><th>One k-means round</th><th>PCA on three rows</th></tr></thead><tbody><tr><td class="num">0</td><td>100%</td><td>100%</td><td>100%</td></tr><tr><td class="num">1</td><td>92%</td><td>70%</td><td>80%</td></tr><tr><td class="num">3</td><td>88%</td><td>58%</td><td>69%</td></tr><tr><td class="num">7</td><td>86%</td><td>52%</td><td>61%</td></tr><tr><td class="num">14</td><td>84%</td><td>47%</td><td>57%</td></tr><tr><td class="num">30</td><td>81%</td><td>43%</td><td>55%</td></tr></tbody></table></div>
+            </details>
+          </figure>
+        </section>
+        <section class="card">
+          <h3>Heatmap</h3>
+          <figure class="viz">
+            <svg viewBox="0 0 560 214" role="img" aria-label="Minutes studied per day for three weeks; the last week is the darkest, up to 180 minutes on Saturday"><text x="98.0" y="16" text-anchor="middle">Mon</text><text x="158.0" y="16" text-anchor="middle">Tue</text><text x="218.0" y="16" text-anchor="middle">Wed</text><text x="278.0" y="16" text-anchor="middle">Thu</text><text x="338.0" y="16" text-anchor="middle">Fri</text><text x="398.0" y="16" text-anchor="middle">Sat</text><text x="458.0" y="16" text-anchor="middle">Sun</text><text x="60" y="56.0" text-anchor="end">Nov 30</text><rect x="70" y="24" width="56" height="56" rx="4" style="fill:var(--viz-seq-2)" class="mark" tabindex="0" data-tip="Mon, week of Nov 30: 30 min"/><rect x="130" y="24" width="56" height="56" rx="4" style="fill:var(--sunk)" class="mark" tabindex="0" data-tip="Tue, week of Nov 30: 0 min"/><rect x="190" y="24" width="56" height="56" rx="4" style="fill:var(--viz-seq-3)" class="mark" tabindex="0" data-tip="Wed, week of Nov 30: 45 min"/><rect x="250" y="24" width="56" height="56" rx="4" style="fill:var(--viz-seq-2)" class="mark" tabindex="0" data-tip="Thu, week of Nov 30: 20 min"/><rect x="310" y="24" width="56" height="56" rx="4" style="fill:var(--sunk)" class="mark" tabindex="0" data-tip="Fri, week of Nov 30: 0 min"/><rect x="370" y="24" width="56" height="56" rx="4" style="fill:var(--viz-seq-4)" class="mark" tabindex="0" data-tip="Sat, week of Nov 30: 90 min"/><rect x="430" y="24" width="56" height="56" rx="4" style="fill:var(--viz-seq-3)" class="mark" tabindex="0" data-tip="Sun, week of Nov 30: 60 min"/><text x="60" y="116.0" text-anchor="end">Dec 7</text><rect x="70" y="84" width="56" height="56" rx="4" style="fill:var(--viz-seq-3)" class="mark" tabindex="0" data-tip="Mon, week of Dec 7: 45 min"/><rect x="130" y="84" width="56" height="56" rx="4" style="fill:var(--viz-seq-2)" class="mark" tabindex="0" data-tip="Tue, week of Dec 7: 30 min"/><rect x="190" y="84" width="56" height="56" rx="4" style="fill:var(--sunk)" class="mark" tabindex="0" data-tip="Wed, week of Dec 7: 0 min"/><rect x="250" y="84" width="56" height="56" rx="4" style="fill:var(--viz-seq-3)" class="mark" tabindex="0" data-tip="Thu, week of Dec 7: 60 min"/><rect x="310" y="84" width="56" height="56" rx="4" style="fill:var(--viz-seq-2)" class="mark" tabindex="0" data-tip="Fri, week of Dec 7: 40 min"/><rect x="370" y="84" width="56" height="56" rx="4" style="fill:var(--viz-seq-5)" class="mark" tabindex="0" data-tip="Sat, week of Dec 7: 120 min"/><rect x="430" y="84" width="56" height="56" rx="4" style="fill:var(--viz-seq-4)" class="mark" tabindex="0" data-tip="Sun, week of Dec 7: 75 min"/><text x="60" y="176.0" text-anchor="end">Dec 14</text><rect x="70" y="144" width="56" height="56" rx="4" style="fill:var(--viz-seq-3)" class="mark" tabindex="0" data-tip="Mon, week of Dec 14: 60 min"/><rect x="130" y="144" width="56" height="56" rx="4" style="fill:var(--viz-seq-4)" class="mark" tabindex="0" data-tip="Tue, week of Dec 14: 75 min"/><rect x="190" y="144" width="56" height="56" rx="4" style="fill:var(--viz-seq-4)" class="mark" tabindex="0" data-tip="Wed, week of Dec 14: 90 min"/><rect x="250" y="144" width="56" height="56" rx="4" style="fill:var(--viz-seq-3)" class="mark" tabindex="0" data-tip="Thu, week of Dec 14: 45 min"/><rect x="310" y="144" width="56" height="56" rx="4" style="fill:var(--viz-seq-5)" class="mark" tabindex="0" data-tip="Fri, week of Dec 14: 120 min"/><rect x="370" y="144" width="56" height="56" rx="4" style="fill:var(--viz-seq-7)" class="mark" tabindex="0" data-tip="Sat, week of Dec 14: 180 min"/><rect x="430" y="144" width="56" height="56" rx="4" style="fill:var(--viz-seq-6)" class="mark" tabindex="0" data-tip="Sun, week of Dec 14: 150 min"/></svg>
+            <figcaption>Minutes studied per day: one hue, darker is more. The week before the test is the darkest.</figcaption>
+            <details><summary>Show the data</summary>
+              <div class="table-wrap"><table><thead><tr><th>Week</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr></thead><tbody><tr><td>Nov 30</td><td class="num">30</td><td class="num">0</td><td class="num">45</td><td class="num">20</td><td class="num">0</td><td class="num">90</td><td class="num">60</td></tr><tr><td>Dec 7</td><td class="num">45</td><td class="num">30</td><td class="num">0</td><td class="num">60</td><td class="num">40</td><td class="num">120</td><td class="num">75</td></tr><tr><td>Dec 14</td><td class="num">60</td><td class="num">75</td><td class="num">90</td><td class="num">45</td><td class="num">120</td><td class="num">180</td><td class="num">150</td></tr></tbody></table></div>
+            </details>
+          </figure>
+        </section>
+        <section class="card">
+          <h3>Played-out run</h3>
+          <figure class="viz">
+            <div class="row"><input type="range" id="kmeans-step" min="0" max="4" value="0" aria-label="Frame"><span class="small num" id="kmeans-label">Round 1: two centres placed at 1 and 3</span></div>
+            <svg viewBox="0 0 560 120" role="img" aria-label="k-means on six points on a number line, played round by round"><line class="axis" x1="40" y1="56" x2="520" y2="56" style="stroke:var(--muted)"/><line x1="40.0" y1="64" x2="40.0" y2="70" class="axis"/><text x="40.0" y="86" text-anchor="middle">0</text><line x1="83.6" y1="64" x2="83.6" y2="70" class="axis"/><text x="83.6" y="86" text-anchor="middle">1</text><line x1="127.3" y1="64" x2="127.3" y2="70" class="axis"/><text x="127.3" y="86" text-anchor="middle">2</text><line x1="170.9" y1="64" x2="170.9" y2="70" class="axis"/><text x="170.9" y="86" text-anchor="middle">3</text><line x1="214.5" y1="64" x2="214.5" y2="70" class="axis"/><text x="214.5" y="86" text-anchor="middle">4</text><line x1="258.2" y1="64" x2="258.2" y2="70" class="axis"/><text x="258.2" y="86" text-anchor="middle">5</text><line x1="301.8" y1="64" x2="301.8" y2="70" class="axis"/><text x="301.8" y="86" text-anchor="middle">6</text><line x1="345.5" y1="64" x2="345.5" y2="70" class="axis"/><text x="345.5" y="86" text-anchor="middle">7</text><line x1="389.1" y1="64" x2="389.1" y2="70" class="axis"/><text x="389.1" y="86" text-anchor="middle">8</text><line x1="432.7" y1="64" x2="432.7" y2="70" class="axis"/><text x="432.7" y="86" text-anchor="middle">9</text><line x1="476.4" y1="64" x2="476.4" y2="70" class="axis"/><text x="476.4" y="86" text-anchor="middle">10</text><line x1="520.0" y1="64" x2="520.0" y2="70" class="axis"/><text x="520.0" y="86" text-anchor="middle">11</text><g class="frame" data-frame="0"><circle cx="83.6" cy="56" r="8" style="fill:var(--viz-other);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 1"/><circle cx="127.3" cy="56" r="8" style="fill:var(--viz-other);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 2"/><circle cx="214.5" cy="56" r="8" style="fill:var(--viz-other);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 4"/><circle cx="236.4" cy="56" r="8" style="fill:var(--viz-other);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 4.5"/><circle cx="432.7" cy="56" r="8" style="fill:var(--viz-other);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 9"/><circle cx="476.4" cy="56" r="8" style="fill:var(--viz-other);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 10"/><path d="M83.6 22 l7 12 h-14 Z" style="fill:var(--viz-1)" class="mark" tabindex="0" data-tip="centre 1 at 1"/><text class="ink" x="83.6" y="15" text-anchor="middle">1</text><path d="M170.9 22 l7 12 h-14 Z" style="fill:var(--viz-2)" class="mark" tabindex="0" data-tip="centre 2 at 3"/><text class="ink" x="170.9" y="15" text-anchor="middle">3</text></g><g class="frame" data-frame="1" hidden><circle cx="83.6" cy="56" r="8" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 1"/><circle cx="127.3" cy="56" r="8" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 2"/><circle cx="214.5" cy="56" r="8" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 4"/><circle cx="236.4" cy="56" r="8" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 4.5"/><circle cx="432.7" cy="56" r="8" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 9"/><circle cx="476.4" cy="56" r="8" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 10"/><path d="M83.6 22 l7 12 h-14 Z" style="fill:var(--viz-1)" class="mark" tabindex="0" data-tip="centre 1 at 1"/><text class="ink" x="83.6" y="15" text-anchor="middle">1</text><path d="M170.9 22 l7 12 h-14 Z" style="fill:var(--viz-2)" class="mark" tabindex="0" data-tip="centre 2 at 3"/><text class="ink" x="170.9" y="15" text-anchor="middle">3</text></g><g class="frame" data-frame="2" hidden><circle cx="83.6" cy="56" r="8" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 1"/><circle cx="127.3" cy="56" r="8" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 2"/><circle cx="214.5" cy="56" r="8" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 4"/><circle cx="236.4" cy="56" r="8" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 4.5"/><circle cx="432.7" cy="56" r="8" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 9"/><circle cx="476.4" cy="56" r="8" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 10"/><path d="M105.5 22 l7 12 h-14 Z" style="fill:var(--viz-1)" class="mark" tabindex="0" data-tip="centre 1 at 1.5"/><text class="ink" x="105.5" y="15" text-anchor="middle">1.5</text><path d="M367.3 22 l7 12 h-14 Z" style="fill:var(--viz-2)" class="mark" tabindex="0" data-tip="centre 2 at 7.5"/><text class="ink" x="367.3" y="15" text-anchor="middle">7.5</text></g><g class="frame" data-frame="3" hidden><circle cx="83.6" cy="56" r="8" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 1"/><circle cx="127.3" cy="56" r="8" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 2"/><circle cx="214.5" cy="56" r="8" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 4"/><circle cx="236.4" cy="56" r="8" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 4.5"/><circle cx="432.7" cy="56" r="8" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 9"/><circle cx="476.4" cy="56" r="8" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 10"/><path d="M105.5 22 l7 12 h-14 Z" style="fill:var(--viz-1)" class="mark" tabindex="0" data-tip="centre 1 at 1.5"/><text class="ink" x="105.5" y="15" text-anchor="middle">1.5</text><path d="M367.3 22 l7 12 h-14 Z" style="fill:var(--viz-2)" class="mark" tabindex="0" data-tip="centre 2 at 7.5"/><text class="ink" x="367.3" y="15" text-anchor="middle">7.5</text></g><g class="frame" data-frame="4" hidden><circle cx="83.6" cy="56" r="8" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 1"/><circle cx="127.3" cy="56" r="8" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 2"/><circle cx="214.5" cy="56" r="8" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 4"/><circle cx="236.4" cy="56" r="8" style="fill:var(--viz-1);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 4.5"/><circle cx="432.7" cy="56" r="8" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 9"/><circle cx="476.4" cy="56" r="8" style="fill:var(--viz-2);stroke:var(--panel);stroke-width:2" class="mark" tabindex="0" data-tip="point 10"/><path d="M160.0 22 l7 12 h-14 Z" style="fill:var(--viz-1)" class="mark" tabindex="0" data-tip="centre 1 at 2.75"/><text class="ink" x="160.0" y="15" text-anchor="middle">2.75</text><path d="M454.5 22 l7 12 h-14 Z" style="fill:var(--viz-2)" class="mark" tabindex="0" data-tip="centre 2 at 9.5"/><text class="ink" x="454.5" y="15" text-anchor="middle">9.5</text></g></svg>
+            <figcaption>k-means, one action per frame: what moves (the triangles, the centres) and what never moves (the points; only their colour changes).</figcaption>
+            <details><summary>Show the data</summary>
+              <div class="table-wrap"><table><thead><tr><th>Frame</th><th>Centres</th><th>Colours of 1, 2, 4, 4.5, 9, 10</th></tr></thead><tbody><tr><td>Round 1: two centres placed at 1 and 3</td><td>1, 3</td><td>A A B B B B</td></tr><tr><td>Round 1: each point takes the colour of its nearest centre</td><td>1, 3</td><td>A A B B B B</td></tr><tr><td>Round 2: each centre moves to the mean of its colour</td><td>1.5, 7.5</td><td>A A B B B B</td></tr><tr><td>Round 2: recolour by the new centres; 4 and 5 change colour</td><td>1.5, 7.5</td><td>A A A A B B</td></tr><tr><td>Round 3: centres move again; nothing changes colour, so it stops</td><td>2.75, 9.5</td><td>A A A A B B</td></tr></tbody></table></div>
+            </details>
+          </figure>
+        </section>
+        <section class="card">
+          <h3>Function plot</h3>
+          <figure class="viz">
+            <div class="row"><label class="small" for="fn-a">a</label><input type="range" id="fn-a" min="-2" max="2" step="0.25" value="1"><span class="small num" id="fn-a-out">a = 1</span></div>
+            <svg viewBox="0 0 560 260" role="img" aria-label="Graph of y equals a times x squared; drag a to change it" id="fn-svg"><g id="fn-grid"></g><path id="fn-ref" style="fill:none;stroke:var(--viz-other);stroke-width:1.5;stroke-dasharray:4 4"/><path id="fn-path" style="fill:none;stroke:var(--viz-1);stroke-width:2"/><text id="fn-label" class="ink"></text></svg>
+            <figcaption>y = a·x², with y = x² dashed for comparison: a above 1 narrows it, between 0 and 1 widens it, below 0 flips it.</figcaption>
+            <details><summary>Show the data</summary>
+              <div class="table-wrap"><table><thead><tr><th>x</th><th>y for a = 1</th></tr></thead><tbody><tr><td class="num">-3</td><td class="num">9</td></tr><tr><td class="num">-2</td><td class="num">4</td></tr><tr><td class="num">-1</td><td class="num">1</td></tr><tr><td class="num">0</td><td class="num">0</td></tr><tr><td class="num">1</td><td class="num">1</td></tr><tr><td class="num">2</td><td class="num">4</td></tr><tr><td class="num">3</td><td class="num">9</td></tr></tbody></table></div>
+            </details>
+          </figure>
+        </section>
+        <section class="card">
+          <h3>Stat tiles</h3>
+          <div class="tiles"><div class="tile"><span class="label">Planned sessions held</span><strong class="num">9 of 11</strong><svg viewBox="0 0 120 32" role="img" aria-label="trend"><polyline points="0.0,28.0 30.0,19.2 60.0,2.0 90.0,15.0 120.0,2.0" style="fill:none;stroke:var(--viz-1);stroke-width:2"/></svg><span class="small muted">held per week, 5 weeks</span></div><div class="tile"><span class="label">Remembered at 7 days</span><strong class="num">74 %</strong><svg viewBox="0 0 120 32" role="img" aria-label="trend"><polyline points="0.0,28.0 24.0,22.0 48.0,10.0 72.0,14.0 96.0,6.0 120.0,2.0" style="fill:none;stroke:var(--viz-1);stroke-width:2"/></svg><span class="small muted">from 38 reviews</span></div><div class="tile"><span class="label">Due today</span><strong class="num">6</strong><svg viewBox="0 0 120 32" role="img" aria-label="trend"><polyline points="0.0,28.0 30.0,15.0 60.0,21.5 90.0,8.5 120.0,2.0" style="fill:none;stroke:var(--viz-1);stroke-width:2"/></svg><span class="small muted">3 of them new types</span></div></div>
+          <p class="small muted">A single figure with its trend: sessions held come first on a course page, every percentage says how many reviews it rests on.</p>
+        </section>
+        <section class="card">
+          <h3>Diagram</h3>
+          <figure class="viz">
+            <svg viewBox="0 0 560 170" role="img" aria-label="Your answer goes to the study site, which streams it to learn wait; the tutor grades it and writes feedback back to the site"><defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" style="fill:var(--muted)"/></marker></defs><rect x="20" y="60" width="100" height="40" rx="8" style="fill:var(--sunk);stroke:var(--line)"/><text class="ink" x="70" y="84" text-anchor="middle">You</text><rect x="160" y="60" width="100" height="40" rx="8" style="fill:var(--sunk);stroke:var(--line)"/><text class="ink" x="210" y="84" text-anchor="middle">Study site</text><rect x="300" y="60" width="100" height="40" rx="8" style="fill:var(--sunk);stroke:var(--line)"/><text class="ink" x="350" y="84" text-anchor="middle">learn wait</text><rect x="440" y="60" width="100" height="40" rx="8" style="fill:var(--sunk);stroke:var(--line)"/><text class="ink" x="490" y="84" text-anchor="middle">Tutor agent</text><line x1="124" y1="72" x2="156" y2="72" style="stroke:var(--muted);stroke-width:1.5" marker-end="url(#arr)"/><text x="140.0" y="54" text-anchor="middle">submit</text><line x1="264" y1="72" x2="296" y2="72" style="stroke:var(--muted);stroke-width:1.5" marker-end="url(#arr)"/><text x="280.0" y="54" text-anchor="middle">event, at once</text><line x1="404" y1="72" x2="436" y2="72" style="stroke:var(--muted);stroke-width:1.5" marker-end="url(#arr)"/><text x="420.0" y="54" text-anchor="middle">grades blind</text><path d="M490 104 V140 H210 V104" style="fill:none;stroke:var(--viz-1);stroke-width:1.5" marker-end="url(#arr)"/><text x="350" y="158" text-anchor="middle" style="fill:var(--viz-1)">feedback and a grade per criterion</text></svg>
+            <figcaption>What happens after Submit: the tutor hears of it at once and grades without the session that tutored you.</figcaption>
+            <details><summary>Show the data</summary>
+              <div class="table-wrap"><table><thead><tr><th>From</th><th>To</th><th>What travels</th></tr></thead><tbody><tr><td>You</td><td>Study site</td><td>the answer</td></tr><tr><td>Study site</td><td>learn wait</td><td>an event</td></tr><tr><td>Tutor agent</td><td>Study site</td><td>feedback, grades</td></tr></tbody></table></div>
+            </details>
+          </figure>
+        </section>
+
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  // The theme switch: Auto follows the device; the choice is remembered in this browser only.
+  const root = document.documentElement;
+  function apply(choice) {
+    if (choice === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", choice);
+    for (const b of document.querySelectorAll("[data-theme-set]")) b.setAttribute("aria-pressed", String(b.dataset.themeSet === choice));
+  }
+  let saved = "auto";
+  try { saved = localStorage.getItem("theme") || "auto"; } catch {}
+  apply(saved);
+  for (const b of document.querySelectorAll("[data-theme-set]")) {
+    b.addEventListener("click", () => { apply(b.dataset.themeSet); try { localStorage.setItem("theme", b.dataset.themeSet); } catch {} });
+  }
+
+  // The played-out run: one frame per step of the slider.
+  const kStep = document.getElementById("kmeans-step"), kLabel = document.getElementById("kmeans-label");
+  const kLabels = ['Round 1: two centres placed at 1 and 3', 'Round 1: each point takes the colour of its nearest centre', 'Round 2: each centre moves to the mean of its colour', 'Round 2: recolour by the new centres; 4 and 5 change colour', 'Round 3: centres move again; nothing changes colour, so it stops'];
+  kStep.addEventListener("input", () => {
+    for (const g of document.querySelectorAll(".frame")) g.toggleAttribute("hidden", g.dataset.frame !== kStep.value);  // SVG elements have no .hidden property
+    kLabel.textContent = kLabels[Number(kStep.value)];
+  });
+
+  // The function plot: y = a·x² on x in [-3, 3], y in [-9, 9], redrawn as a moves.
+  const W = 560, H = 260, fx = x => 40 + (x + 3) / 6 * (W - 80), fy = y => 20 + (9 - y) / 18 * (H - 40);
+  const grid = [];
+  for (let x = -3; x <= 3; x++) grid.push(`<line class="grid" x1="${fx(x)}" y1="${fy(9)}" x2="${fx(x)}" y2="${fy(-9)}"/><text x="${fx(x)}" y="${fy(0) + 16}" text-anchor="middle">${x}</text>`);
+  for (const y of [-9, -6, -3, 3, 6, 9]) grid.push(`<line class="grid" x1="${fx(-3)}" y1="${fy(y)}" x2="${fx(3)}" y2="${fy(y)}"/><text x="${fx(0) - 8}" y="${fy(y) + 4}" text-anchor="end">${y}</text>`);
+  grid.push(`<line class="axis" x1="${fx(-3)}" y1="${fy(0)}" x2="${fx(3)}" y2="${fy(0)}" style="stroke:var(--muted)"/><line class="axis" x1="${fx(0)}" y1="${fy(9)}" x2="${fx(0)}" y2="${fy(-9)}" style="stroke:var(--muted)"/>`);
+  document.getElementById("fn-grid").innerHTML = grid.join("");
+  const curve = a => { const p = []; for (let i = 0; i <= 120; i++) { const x = -3 + i / 20, y = Math.max(-9.5, Math.min(9.5, a * x * x)); p.push(`${i ? "L" : "M"}${fx(x).toFixed(1)} ${fy(y).toFixed(1)}`); } return p.join(" "); };
+  document.getElementById("fn-ref").setAttribute("d", curve(1));
+  const fnA = document.getElementById("fn-a"), fnOut = document.getElementById("fn-a-out"), fnLabel = document.getElementById("fn-label");
+  function drawFn() {
+    const a = Number(fnA.value);
+    document.getElementById("fn-path").setAttribute("d", curve(a));
+    fnOut.textContent = `a = ${a}`;
+    fnLabel.setAttribute("x", fx(-3) + 10); fnLabel.setAttribute("y", fy(-8));
+    fnLabel.textContent = `y = ${a}·x²`;
+  }
+  fnA.addEventListener("input", drawFn); drawFn();
+
+  // Chart tips: a mark's value shows on hover, tap or keyboard focus; the other marks step back.
+  const tip = document.createElement("div");
+  tip.className = "tip"; tip.hidden = true; tip.setAttribute("role", "status"); document.body.append(tip);
+  function show(mark) {
+    tip.textContent = mark.dataset.tip; tip.hidden = false;
+    const r = mark.getBoundingClientRect(), t = tip.getBoundingClientRect();
+    const x = Math.min(Math.max(8, r.left + r.width / 2 - t.width / 2), innerWidth - t.width - 8);
+    const y = r.top - t.height - 8 < 8 ? r.bottom + 8 : r.top - t.height - 8;
+    tip.style.left = `${x + scrollX}px`; tip.style.top = `${y + scrollY}px`;
+    mark.closest("svg").classList.add("pointing"); mark.classList.add("on");
+  }
+  function hide(mark) { tip.hidden = true; mark.closest("svg")?.classList.remove("pointing"); mark.classList.remove("on"); }
+  for (const mark of document.querySelectorAll(".viz .mark")) {
+    for (const ev of ["pointerenter", "focus"]) mark.addEventListener(ev, () => show(mark));
+    for (const ev of ["pointerleave", "blur"]) mark.addEventListener(ev, () => hide(mark));
+  }
+</script>
+</body>
+</html>

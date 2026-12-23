@@ -1,0 +1,1 @@
+# Yandex Cloud CDN's address ranges, once verified: README, *Yandex Cloud CDN*. While this is empty, none are let in at boot.

@@ -1,0 +1,28 @@
+--- a/assets/document-formats/onlyoffice-docs-formats.json
++++ b/assets/document-formats/onlyoffice-docs-formats.json
+@@ -79,14 +79,14 @@
+     {
+         "name": "htm",
+         "type": "word",
+         "actions": ["view", "auto-convert"],
+-        "convert": ["docx", "bmp", "docm", "dotm", "dotx", "epub", "fb2", "gif", "jpg", "md", "odt", "ott", "pdf", "pdfa", "png", "rtf", "txt"],
++        "convert": ["docx", "bmp", "docm", "dotm", "dotx", "epub", "fb2", "gif", "md", "odt", "ott", "pdf", "pdfa", "png", "rtf", "txt"],
+         "mime": ["text/html"]
+     },
+     {
+         "name": "html",
+         "type": "word",
+         "actions": ["view", "lossy-edit", "auto-convert"],
+-        "convert": ["docx", "bmp", "docm", "dotm", "dotx", "epub", "fb2", "gif", "jpg", "md", "odt", "ott", "pdf", "pdfa", "png", "rtf", "txt"],
++        "convert": ["docx", "bmp", "docm", "dotm", "dotx", "epub", "fb2", "gif", "md", "odt", "ott", "pdf", "pdfa", "png", "rtf", "txt"],
+         "mime": ["text/html"]
+     },
+@@ -107,7 +107,7 @@
+     {
+         "name": "md",
+         "type": "word",
+         "actions": ["view", "auto-convert"],
+-        "convert": ["docx", "bmp", "docm", "dotm", "dotx", "epub", "fb2", "gif", "html", "jpg", "odt", "ott", "pdf", "pdfa", "png", "rtf", "txt"],
++        "convert": ["docx", "bmp", "docm", "dotm", "dotx", "epub", "fb2", "gif", "html", "odt", "ott", "pdf", "pdfa", "png", "rtf", "txt"],
+         "mime": ["text/markdown"]
+     },
