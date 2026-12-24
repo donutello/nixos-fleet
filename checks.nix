@@ -742,25 +742,35 @@ let
   lockPath = fleetRoot + "/flake.lock";
   lockExists = builtins.pathExists lockPath;
   lock = if lockExists then builtins.fromJSON (builtins.readFile lockPath) else { nodes = { }; };
-  allowedNixpkgsNodes = [
-    "nixpkgs"
-    "nixpkgs-mail"
-    "nixpkgs-unstable"
-  ];
-  forbiddenNixpkgsNodes = lib.filterAttrs (
-    name: node:
-    node ? locked
-    && node.locked ? owner
-    && node.locked ? repo
-    && lib.toLower node.locked.owner == "nixos"
-    && node.locked.repo == "nixpkgs"
-    && !lib.elem name allowedNixpkgsNodes
-  ) lock.nodes;
+  # Who may bring a nixpkgs of its own, and under which input; flake.nix gives the reason for each. Nix numbers the
+  # lock's nodes as it finds them, so their names say nothing.
+  ownNixpkgs = {
+    hermes-agent = [ "nixpkgs" ];
+    nixos-fleet = [
+      "nixpkgs-mail"
+      "nixpkgs-unstable"
+    ];
+    root = [ "nixpkgs" ];
+  };
+  isNixpkgs =
+    name:
+    let
+      locked = lock.nodes.${name}.locked or { };
+    in
+    lib.toLower (locked.owner or "") == "nixos" && (locked.repo or "") == "nixpkgs";
 
-  # A followed input has no independent lock node, so any other locked nixpkgs repository is another package source.
-  lockFailures = lib.mapAttrsToList (
-    name: _: "flake.lock contains an additional nixpkgs source at node '${name}'."
-  ) forbiddenNixpkgsNodes;
+  # A followed input is a path, not a node, so every nixpkgs node an input names is a package source of its own.
+  lockFailures = lib.concatLists (
+    lib.mapAttrsToList (
+      owner: node:
+      lib.mapAttrsToList (input: _: "flake.lock: '${owner}' brings a nixpkgs of its own as '${input}'.") (
+        lib.filterAttrs (
+          input: target:
+          lib.isString target && isNixpkgs target && !lib.elem input (ownNixpkgs.${owner} or [ ])
+        ) (node.inputs or { })
+      )
+    ) lock.nodes
+  );
 
   mcpScript = pkgs.writeText "check-mcp-handshake.py" ''
     import json
