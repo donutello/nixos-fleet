@@ -110,6 +110,9 @@ in
 
     containers = lib.mkIf run {
       ${containerName} = {
+        # greetd locks its memory, since passwords pass through it, and exits where it may not.
+        additionalCapabilities = [ "CAP_IPC_LOCK" ];
+
         allowedDevices =
           map (node: {
             inherit node;
