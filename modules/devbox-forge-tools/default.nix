@@ -134,22 +134,30 @@ let
                   + f"/collaborators/{quoted_collaborator}",
               )
           elif action == "main-merge":
-              provider, repository, pull_request = args
+              provider, repository, pull_request, commit, link, title = args
               pull_path = repository_path(repository) + f"/pulls/{pull_request}"
               pull = api(provider, "GET", pull_path)
-              base = pull.get("base")
-              # The approved action is specifically a merge into main.
-              if not isinstance(base, dict) or base.get("ref") != "main":
-                  raise Failure("the pull request does not target main")
+              # The person decided by what they were shown, so nothing else is merged.
+              if pull["title"] != title or pull["html_url"] != link:
+                  raise Failure("the pull request isn't the one that was shown")
+              if pull["head"]["sha"] != commit:
+                  raise Failure("the pull request has changed since it was shown")
+              if pull["base"]["ref"] != pull["base"]["repo"]["default_branch"]:
+                  raise Failure("the pull request doesn't go into the default branch")
               if provider == "github":
                   api(
                       provider,
                       "PUT",
                       pull_path + "/merge",
-                      {"merge_method": "merge"},
+                      {"merge_method": "merge", "sha": commit},
                   )
               else:
-                  api(provider, "POST", pull_path + "/merge", {"Do": "merge"})
+                  api(
+                      provider,
+                      "POST",
+                      pull_path + "/merge",
+                      {"Do": "merge", "head_commit_id": commit},
+                  )
           elif action == "release-delete":
               provider, repository, release_id = args
               api(
@@ -223,6 +231,8 @@ let
   releaseIdArgument = argument "releaseId" "[1-9][0-9]*";
   settingsArgument = argument "settings" "(?s:.+)";
   titleArgument = argument "title" ".+";
+  # The approver decides by what they see, so characters that hide or reorder text are refused.
+  shownTitleArgument = argument "title" ''[^\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]+'';
   bodyArgument = argument "body" "(?s:.+)";
 
   approvalCommand = person: verb: action: description: arguments: {
@@ -266,11 +276,14 @@ let
       ]
     )
     (approvalCommand person "forge-main-merge" "main-merge"
-      "Merge a pull request into main on GitHub or the forge"
+      "MERGE a pull request into the default branch on GitHub or the forge"
       [
         providerArgument
         repositoryArgument
         pullRequestArgument
+        (argument "commit" "[0-9a-f]{40,64}")
+        (argument "link" "https://[A-Za-z0-9._/-]+")
+        shownTitleArgument
       ]
     )
     (approvalCommand person "forge-release-delete" "release-delete"
@@ -318,63 +331,28 @@ let
     )
   ];
 
-  giteaTools = [
-    "branch_read"
-    "branch_write"
-    "issue_read"
-    "issue_write"
-    "list_issues"
-    "list_pull_requests"
-    "pull_request_read"
-    "pull_request_review_write"
-    "pull_request_write"
-    "release_read"
-    "release_write"
-    "repo_read"
-    "repo_write"
-    "search_issues"
-    "search_repos"
-    "tag_read"
-    "tag_write"
-  ];
-
-  githubMcp = pkgs.writeShellApplication {
-    name = "github-mcp-stdio";
-    runtimeInputs = [ pkgs.github-mcp-server ];
-    text = ''
-      tokenFile="$HOME/.config/forge-tools/github-token"
-      if [ -z "''${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ]; then
-        if [ ! -f "$tokenFile" ]; then
-          printf 'Set GITHUB_PERSONAL_ACCESS_TOKEN or create %s\n' "$tokenFile" >&2
-          exit 1
-        fi
-        GITHUB_PERSONAL_ACCESS_TOKEN="$(< "$tokenFile")"
-        export GITHUB_PERSONAL_ACCESS_TOKEN
-      fi
-      exec github-mcp-server stdio --toolsets context,repos,issues,pull_requests,actions
-    '';
-  };
-
-  forgejoMcp = pkgs.writeShellApplication {
-    name = "forgejo-mcp-stdio";
-    runtimeInputs = [ pkgs.gitea-mcp-server ];
-    text = ''
-      tokenFile="$HOME/.config/forge-tools/forgejo-token"
-      if [ -z "''${GITEA_ACCESS_TOKEN:-}" ] && [ -z "''${GITEA_ACCESS_TOKEN_FILE:-}" ]; then
-        if [ ! -f "$tokenFile" ]; then
-          printf 'Set GITEA_ACCESS_TOKEN or create %s\n' "$tokenFile" >&2
-          exit 1
-        fi
-        GITEA_ACCESS_TOKEN_FILE="$tokenFile"
-        export GITEA_ACCESS_TOKEN_FILE
-      fi
-      # An explicit host keeps the token away from the client's public default host.
-      exec gitea-mcp -t stdio --host ${forgeUrl} --tools ${lib.concatStringsSep "," giteaTools}
-    '';
-  };
+  # Each box gets only its person's socket; the tokens stay here.
+  proposalSockets = "/run/propose-changes";
+  proposalSettings = pkgs.writeText "propose-changes.json" (
+    builtins.toJSON {
+      forgejo = {
+        api = "${forgeUrl}/api/v1";
+        git = forgeUrl;
+      };
+      github = {
+        api = "https://api.github.com";
+        git = "https://github.com";
+      };
+    }
+  );
 
   boxModule =
-    { modules, pkgs, ... }:
+    {
+      devbox,
+      modules,
+      pkgs,
+      ...
+    }:
     {
       imports = [ modules.mcp-servers ];
 
@@ -392,14 +370,17 @@ let
         ];
       };
 
-      homelab.mcp = {
-        use-forgejo = {
-          command = [ (lib.getExe forgejoMcp) ];
-          enabledByDefault = false;
-        };
-        use-github = {
-          command = [ (lib.getExe githubMcp) ];
-          enabledByDefault = false;
+      homelab.mcp.propose-changes = {
+        command = [
+          "${pkgs.python3.withPackages (ps: [ ps.mcp ])}/bin/python3"
+          "${./server.py}"
+        ];
+        enabledByDefault = true;
+        environment = {
+          APPROVAL_HOST = config.networking.hostName;
+          PATH = "${lib.makeBinPath [ pkgs.gitMinimal ]}:/run/current-system/sw/bin";
+          PROPOSE_PERSON = devbox.user;
+          PROPOSE_SOCKET = "${proposalSockets}/socket";
         };
       };
     };
@@ -437,9 +418,69 @@ in
       ) people
     );
 
+    containers = lib.mapAttrs' (
+      person: box:
+      lib.nameValuePair box.containerName {
+        bindMounts.${proposalSockets} = {
+          hostPath = "${proposalSockets}/${person}";
+          isReadOnly = false;
+        };
+      }
+    ) config.homelab.devbox.boxes;
+
     homelab = {
       approval.commands = lib.listToAttrs (lib.concatMap personCommands people);
       devbox.containerModules = [ boxModule ];
+    };
+
+    systemd = {
+      services = lib.mapAttrs' (
+        person: _:
+        lib.nameValuePair "propose-changes-${person}@" {
+          description = "Read repositories and propose changes for ${person}'s agents";
+          path = [
+            pkgs.bash
+            pkgs.gitMinimal
+          ];
+          serviceConfig = {
+            CapabilityBoundingSet = "";
+            DynamicUser = true;
+            ExecStart = "${lib.getExe pkgs.python3} ${./propose.py} ${proposalSettings}";
+            LoadCredential = [
+              "forgejo:${config.age.secrets."forge-approval-${person}".path}"
+              "github:${config.age.secrets."github-approval-${person}".path}"
+            ];
+            MemoryMax = "2G";
+            NoNewPrivileges = true;
+            PrivateDevices = true;
+            PrivateTmp = true;
+            ProtectHome = true;
+            ProtectSystem = "strict";
+            RuntimeMaxSec = 300;
+            StandardError = "journal";
+            StandardInput = "socket";
+            StandardOutput = "socket";
+          };
+        }
+      ) config.homelab.devbox.boxes;
+      sockets = lib.mapAttrs' (
+        person: _:
+        lib.nameValuePair "propose-changes-${person}" {
+          description = "Where ${person}'s agents propose changes";
+          socketConfig = {
+            Accept = true;
+            ListenStream = "${proposalSockets}/${person}/socket";
+            MaxConnections = 8;
+            SocketMode = "0600";
+            SocketUser = person;
+          };
+          wantedBy = [ "sockets.target" ];
+        }
+      ) config.homelab.devbox.boxes;
+      # A box binds its folder at its start, which can come before the socket's.
+      tmpfiles.rules = lib.mapAttrsToList (
+        person: _: "d ${proposalSockets}/${person} 0755 root root - -"
+      ) config.homelab.devbox.boxes;
     };
   };
 }
