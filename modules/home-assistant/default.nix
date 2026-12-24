@@ -200,6 +200,26 @@ let
     )
   );
 
+  httpSettings = pkgs.writeText "home-assistant-http.json" (
+    builtins.toJSON (
+      lib.filterAttrs (_: value: value != null) config.services.home-assistant.config.http
+    )
+  );
+
+  # It refuses to start when a field is missing, so a new store holds its defaults for those that aren't declared.
+  freshHttpStore = pkgs.writeText "home-assistant-fresh-http.json" (
+    builtins.toJSON {
+      data.stable = {
+        cors_allowed_origins = [ "https://cast.home-assistant.io" ];
+        ssl_profile = "intermediate_v6";
+        use_x_frame_options = true;
+      };
+      key = "http";
+      minor_version = 1;
+      version = 3;
+    }
+  );
+
   printerAlertCommands = lib.foldl' (commands: item: commands // item) { } (
     lib.mapAttrsToList (name: alert: {
       "printer_alert_${name}" =
@@ -410,13 +430,27 @@ in
     systemd.services.home-assistant = {
       path = [ pkgs.openssh ];
       # One name missing from secrets.yaml makes Home Assistant start in recovery mode: no automations and no Kanidm.
-      preStart = lib.concatMapStrings (name: ''
-        secretsFile=${config.services.home-assistant.configDir}/secrets.yaml
-        if ! grep -qs ${lib.escapeShellArg "^${name}:"} "$secretsFile"; then
-          (umask 077; printf '\n%s: "%s"\n' ${lib.escapeShellArg name} "$(${pkgs.openssl}/bin/openssl rand -hex 12)" >> "$secretsFile")
-          echo "secrets.yaml had no ${name}: a random value was made, and its device needs the same one"
-        fi
-      '') communitySecrets;
+      preStart =
+        lib.concatMapStrings (name: ''
+          secretsFile=${config.services.home-assistant.configDir}/secrets.yaml
+          if ! grep -qs ${lib.escapeShellArg "^${name}:"} "$secretsFile"; then
+            (umask 077; printf '\n%s: "%s"\n' ${lib.escapeShellArg name} "$(${pkgs.openssl}/bin/openssl rand -hex 12)" >> "$secretsFile")
+            echo "secrets.yaml had no ${name}: a random value was made, and its device needs the same one"
+          fi
+        '') communitySecrets
+        # Home Assistant reads `http` from its own storage: it copies the YAML there once, as a trial that it drops after
+        # five minutes unless somebody confirms it in the browser, and ignores the YAML from then on.
+        + ''
+          httpStore=${config.services.home-assistant.configDir}/.storage/http
+          mkdir -p "$(dirname "$httpStore")"
+          [ -s "$httpStore" ] || cp --no-preserve=mode ${freshHttpStore} "$httpStore"
+          ${lib.getExe pkgs.jq} --slurpfile declared ${httpSettings} '
+            .data.stable += $declared[0] + {created_at: (now | todate), error: null, error_message: null}
+            | .data.pending = null
+            | .data.yaml_migration_done = true
+          ' "$httpStore" > "$httpStore.new"
+          mv "$httpStore.new" "$httpStore"
+        '';
     };
   };
 }
