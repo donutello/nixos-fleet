@@ -91,6 +91,8 @@ in
           "nix-command"
         ];
         fallback = false;
+        # cache.nixos-cuda.org stops answering when many lookups share one HTTP/2 connection, and each then waits five minutes.
+        http2 = false;
         # A host without an identity keeps any manually installed login at Nix's default netrc path.
         netrc-file = lib.mkIf hasCacheLogin config.age.secrets.nix-cache-netrc.path;
         require-sigs = true;
