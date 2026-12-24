@@ -78,11 +78,18 @@ belongs in a unit of its own (`systemd-run --unit=NAME …`), since a person's n
 
 @mcp.tool(description=RUN_AS_ROOT, structured_output=False)
 def run_as_root(server: Literal[tuple(SERVERS)], line: str) -> str:
-    return look(server, shlex.join(["request", server, f"run-as-root-{PERSON}", line]))
+    return ask(server, shlex.join(["request", server, f"run-as-root-{PERSON}", line]))
 
 
 @mcp.tool(description=LOOK, structured_output=False)
 def look(server: Literal[tuple(SERVERS)], command: str) -> str:
+    # The login takes requests too, but a tool that says it changes nothing doesn't send them.
+    if command.split()[:1] == ["request"] and SERVERS[server]["readonlyShell"]:
+        return "This tool only looks. `run_as_root` asks for a change, and `ask_to_merge` for a merge."
+    return ask(server, command)
+
+
+def ask(server: str, command: str) -> str:
     if not KEY.is_file():
         return f"This box has no {KEY} yet. The README of mcp-look-at-servers says how its person makes one."
     try:

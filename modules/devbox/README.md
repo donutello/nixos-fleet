@@ -148,11 +148,10 @@ The tool servers have these box defaults:
 | `look-at-video` | Asks the fleet's main language model about video clips | Off |
 | `look-up-nixos` | Looks up NixOS options, packages and versions before an agent writes Nix | On |
 | `make-pictures` | Generates or edits pictures with the compute-card tools | Off |
+| `propose-changes` | Reads GitHub and the forge, pushes branches, opens pull requests, and asks you in chat to merge them | On |
 | `search-code` | Keeps a graph of a codebase's symbols, calls and routes | Off; enable it per project |
 | `search-web` | Answers a question from web research and returns supporting passages | On |
 | `transcribe-recordings` | Converts speech to text with the compute-card tools | Off |
-| `use-forgejo` | Provides forge repository, issue, pull-request and CI operations as MCP tools | Off; the forge commands cost no context until used |
-| `use-github` | Provides GitHub repository, issue, pull-request and CI operations as MCP tools | Off; the GitHub commands cost no context until used |
 | `use-nextcloud` | Works with the person's files, calendar and Collectives pages as that person, limited to the apps the project names | Off; enable it and its required apps per project |
 | `use-trilium` | Works with the person's notebook | Off |
 | `use-vikunja` | Works with the person's plans through their bot account | Off; a repository linked to a plans project enables it |
@@ -220,47 +219,11 @@ time. You decide what handles that kind from then on; the queue never changes mo
 
 ## Git and forge credentials
 
-Use your own account and your own box token for everyday GitHub and Forgejo work, including when an agent pushes. A
-separate agent identity would have the same rights without improving accountability. There is no bot identity on a
-box. The box's own forge clients use the HTTPS remote for Git and LFS. Forgejo's built-in SSH server is off; Git over
-SSH, where used, goes through the host's OpenSSH.
+Agents work with GitHub and the forge through the `propose-changes` tools: they read, push branches and open pull requests, and you
+merge, on the site or with a click in your notices room. The tokens stay on the host, so there is nothing to set up on a box. See the
+[forge-tools runbook](../devbox-forge-tools/README.md).
 
-Follow the [forge-tools runbook](../devbox-forge-tools/README.md) for the exact token permissions and client configuration.
-In brief:
-
-- Put the GitHub token's bare value in `~/.config/forge-tools/github-token`.
-- Put the Forgejo token's bare value in `~/.config/forge-tools/forgejo-token`.
-- Keep both files readable only by your user.
-
-Configure GitHub and its Git credential helper with:
-
-```sh
-gh auth login --hostname github.com --with-token < "$HOME/.config/forge-tools/github-token"
-gh auth setup-git
-gh auth status --hostname github.com
-```
-
-Unless its configuration environment is relocated, `gh` keeps its login under `~/.config/gh/`. `GH_TOKEN` takes
-precedence over `GITHUB_TOKEN` for `gh`; either environment token takes precedence over the stored login. Neither
-variable configures Git's own credential lookup.
-
-Add the Forgejo login, which also gives Git its credentials for the forge:
-
-```sh
-GITEA_SERVER_TOKEN=$(cat "$HOME/.config/forge-tools/forgejo-token") \
-  tea login add --name forge --url https://FORGE_HOST --git-credentials
-tea login default forge
-```
-
-`tea` keeps it in `~/.config/tea/config.yml`. During rotation, run `tea login delete forge` before adding the replacement.
-
-In Forgejo, create tokens under **Settings → Applications**. Choose the narrowest repository, organisation and API
-permissions that cover the work. The token is displayed once. **Regenerate** immediately invalidates the old value and
-displays its replacement once; **Delete** revokes the token. If a box or its credentials are lost, revoke and replace
-its tokens rather than trying to recover them.
-
-Everyday work uses branches and pull requests. `main` is protected for everyone, including its owner. The stronger
-Forgejo and GitHub tokens used for approved risky actions remain host secrets and never enter a devbox.
+`gh` and `tea` are there if you want to sign in yourself; agents can then use that login too.
 
 ### Actions that wait for approval
 
