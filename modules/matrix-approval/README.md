@@ -15,8 +15,8 @@ service; there is no separate enable option.
 
 A command registration has these parts:
 
-- Its attribute name is `<host>/<verb>`. `<host>` must equal that machine's `networking.hostName`, and the verb is
-  kebab-case. A registration cannot name another machine as its host.
+- Its attribute name is `<host>/<verb>`. `<host>` must equal that machine's `homelab.inventoryName`, and the verb
+  is kebab-case. A registration cannot name another machine as its host.
 - `channel` names an existing entry in `homelab.approval.channels`. The channel's `approver` is the one Matrix user
   whose reaction decides its requests, and `secret` is the agenix secret name described below.
 - `description` is the plain-language action shown in the Matrix proposal.

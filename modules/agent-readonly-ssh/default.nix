@@ -302,7 +302,7 @@ in
         homelab.approval = {
           commands = lib.mapAttrs' (
             person: _:
-            lib.nameValuePair "${config.networking.hostName}/run-as-root-${person}" {
+            lib.nameValuePair "${config.homelab.inventoryName}/run-as-root-${person}" {
               arguments = [
                 {
                   name = "line";
@@ -315,7 +315,7 @@ in
                 "{line}"
               ];
               channel = person;
-              description = "Run this shell line as root on ${config.networking.hostName}";
+              description = "Run this shell line as root on ${config.homelab.inventoryName}";
             }
           ) rootPeople;
           requesters = lib.mapAttrs' (

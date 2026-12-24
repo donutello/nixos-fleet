@@ -98,7 +98,7 @@ let
     if builtins.length parts != 2 then
       false
     else
-      builtins.head parts == config.networking.hostName
+      builtins.head parts == config.homelab.inventoryName
       && builtins.match "[a-z0-9]+(-[a-z0-9]+)*" (lib.elemAt parts 1) != null;
 
   commandPlaceholders =
@@ -194,7 +194,7 @@ in
       map (secret: {
         name = secret;
         value = {
-          file = secrets + "/${config.networking.hostName}/${secret}.age";
+          file = secrets + "/${config.homelab.inventoryName}/${secret}.age";
           group = "root";
           mode = "0400";
           owner = "root";

@@ -411,7 +411,7 @@ in
                   };
                 }
               );
-              description = "The IoT network's hidden Wi-Fi, or null where its devices are wired.";
+              description = "The IoT network's Wi-Fi, or null where its devices are wired.";
             };
           };
         }
@@ -968,7 +968,6 @@ in
               _type = "wifi-iface";
               device = cfg.iot.wifi.radio;
               encryption = cfg.iot.wifi.encryption;
-              hidden = true;
               isolate = true;
               key = cfg.iot.wifi.key;
               mode = "ap";
