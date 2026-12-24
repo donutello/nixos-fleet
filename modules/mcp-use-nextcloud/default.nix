@@ -1,11 +1,23 @@
 {
+  config,
   fleet,
   lib,
   pkgs,
+  secrets,
   ...
 }:
 
 let
+  # Where a box finds the app password its fleet declares.
+  boxSecret = "/run/nextcloud-mcp/app-password";
+
+  # The people who have an app password among the fleet's secrets; the others keep theirs in their home.
+  secretFile =
+    person: secrets + "/${config.networking.hostName}/nextcloud-app-password-${person}.age";
+  boxesWithSecret = lib.filterAttrs (
+    person: _: builtins.pathExists (secretFile person)
+  ) config.homelab.devbox.boxes;
+
   # pinned: https://github.com/cbcoutinho/nextcloud-mcp-server/releases
   version = "0.272.0";
 
@@ -149,7 +161,8 @@ let
           nextcloudMcpServer
         ];
         text = ''
-          credentialFile="$HOME/.config/nextcloud-mcp/app-password"
+          credentialFile=${boxSecret}
+          [ -e "$credentialFile" ] || credentialFile="$HOME/.config/nextcloud-mcp/app-password"
           if [ ! -s "$credentialFile" ]; then
             printf 'Create a non-empty %s with a Nextcloud app password; see the mcp-use-nextcloud README.\n' "$credentialFile" >&2
             exit 1
@@ -198,5 +211,27 @@ let
     };
 in
 {
-  config.homelab.devbox.containerModules = [ boxModule ];
+  config = {
+    age.secrets = lib.mapAttrs' (
+      person: _:
+      lib.nameValuePair "nextcloud-app-password-${person}" {
+        file = secretFile person;
+        # The server runs as its person, whose UID the box shares with the host account.
+        mode = "0400";
+        owner = person;
+      }
+    ) boxesWithSecret;
+
+    containers = lib.mapAttrs' (
+      person: box:
+      lib.nameValuePair box.containerName {
+        bindMounts.${boxSecret} = {
+          hostPath = config.age.secrets."nextcloud-app-password-${person}".path;
+          isReadOnly = true;
+        };
+      }
+    ) boxesWithSecret;
+
+    homelab.devbox.containerModules = [ boxModule ];
+  };
 }
