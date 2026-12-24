@@ -196,6 +196,19 @@ let
     }
   );
 
+  # Isolated bridge ports reach the router, not each other, so a device on the IoT Wi-Fi can't reach one on a cable. The Wi-Fi's own
+  # port needs it too (`bridge_isolate`): `isolate` parts only the devices on that Wi-Fi from each other.
+  iotSocketSections = lib.listToAttrs (
+    map (
+      socket:
+      lib.nameValuePair "iotSocket${lib.removePrefix "lan" socket}" {
+        _type = "device";
+        isolate = true;
+        name = socket;
+      }
+    ) iotSockets
+  );
+
   avahiFiles = lib.optionals (cfg.iot != null && cfg.iot.reflectMdns) [
     {
       content = ''
@@ -893,6 +906,7 @@ in
               ports = cfg.iot.sockets;
             };
           }
+          // iotSocketSections
           // peerSections;
 
           podkop = {
@@ -966,6 +980,7 @@ in
           // lib.optionalAttrs (cfg.iot != null && cfg.iot.wifi != null) {
             iot = {
               _type = "wifi-iface";
+              bridge_isolate = true;
               device = cfg.iot.wifi.radio;
               encryption = cfg.iot.wifi.encryption;
               isolate = true;
