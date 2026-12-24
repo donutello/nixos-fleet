@@ -382,9 +382,19 @@ in
       backup.folders = [ config.services.home-assistant.configDir ];
       proxy."home-${hostName}" = {
         clientMaxBodySize = "1m";
+        extraConfig = "expires $homeAssistantExpires;";
         port = 8123;
       };
     };
+
+    # The password page is dated 1970, so a browser keeps it for years. One that got it while the Kanidm sign-in was away
+    # would never ask again.
+    services.nginx.appendHttpConfig = ''
+      map $uri $homeAssistantExpires {
+        default off;
+        /auth/authorize epoch;
+      }
+    '';
 
     security.polkit = lib.mkIf (managedUnits != [ ] || restartUnits != [ ]) {
       enable = true;
