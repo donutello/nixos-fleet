@@ -52,7 +52,7 @@ def load_runtime(route: str, model_id: str) -> Runtime:
 
     segmentation = os.environ["TRANSCRIPTION_SEGMENTATION"]
     # GigaAM otherwise asks the Hub cache for this path, while model-files publishes plain directories.
-    gigaam.vad_utils.resolve_local_segmentation_path = lambda _model_id: segmentation
+    gigaam.vad_utils.resolve_local_segmentation_path = lambda **_: segmentation
 
     if route == "russian":
         recognizer = gigaam.load_model(
