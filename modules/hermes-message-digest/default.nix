@@ -273,7 +273,7 @@ let
   watchTimers = lib.listToAttrs (
     lib.concatLists (
       lib.mapAttrsToList (
-        name: watch:
+        name: _:
         map (pass: {
           name = "hermes-${pass}-${name}";
           value = {
