@@ -41,7 +41,7 @@ in
       extraConfig = ''
         auth_basic "fleet cache";
         auth_basic_user_file ${config.age.secrets.nix-cache-auth.path};
-        limit_req zone=cache burst=1000 nodelay;
+        limit_req zone=cache burst=20000 nodelay;
         limit_req_status 429;
       '';
       port = 5000;
@@ -76,7 +76,8 @@ in
       };
 
       nginx = {
-        # Substitution is bursty; a large per-address burst absorbs a full-system pull while still rejecting floods.
+        # Nix asks for every part of a system at once, several thousand for a desktop, and machines behind one router
+        # share an address. The burst holds a few such systems and still ends a flood.
         commonHttpConfig = ''
           limit_req_zone $binary_remote_addr zone=cache:10m rate=100r/s;
         '';
