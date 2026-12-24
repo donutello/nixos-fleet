@@ -172,6 +172,11 @@ let
         src = "iot";
         target = "ACCEPT";
       };
+      homeEntranceIot = {
+        _type = "forwarding";
+        dest = "iot";
+        src = "home_entrance";
+      };
       lanIot = {
         _type = "forwarding";
         dest = "iot";
@@ -710,7 +715,9 @@ in
                 cachesize = 1000;
                 ednspacket_max = 1232;
                 expandhosts = true;
-                interface = lib.unique (cfg.dnsInterfaces ++ lib.optional (cfg.iot != null) "iot");
+                interface = lib.unique (
+                  cfg.dnsInterfaces ++ [ "homeEntrance" ] ++ lib.optional (cfg.iot != null) "iot"
+                );
                 leasefile = "/tmp/dhcp.leases";
                 localservice = true;
                 nonwildcard = true;
@@ -806,10 +813,31 @@ in
               network = [ "homeEntrance" ];
               output = "ACCEPT";
             };
+            homeEntranceDns = {
+              _type = "rule";
+              dest_port = 53;
+              proto = "tcp udp";
+              src = "home_entrance";
+              target = "ACCEPT";
+            };
+            homeEntranceInternet = {
+              _type = "forwarding";
+              dest = "wan";
+              src = "home_entrance";
+            };
             homeEntranceLan = {
               _type = "forwarding";
               dest = "lan";
               src = "home_entrance";
+            };
+            # podkop marks what goes through the VPN and hands it to its proxy on the router itself, which this zone refuses.
+            homeEntranceProxy = {
+              _type = "rule";
+              family = "ipv4";
+              mark = "0x100000/0x100000";
+              proto = "tcp udp";
+              src = "home_entrance";
+              target = "ACCEPT";
             };
             homeEntranceWan = {
               _type = "rule";
