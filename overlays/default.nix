@@ -11,6 +11,19 @@
         inherit (prev) config;
         inherit system;
       };
+
+      # A newer model needs a newer client than even unstable has, so the newest release can be taken ahead of it, when
+      # a fleet's admin asks. Unstable takes over by itself once it is as new (the exception to ADR-0010). To take the
+      # newest release:
+      #   base=https://downloads.claude.ai/claude-code-releases
+      #   curl -fsSL "$base/$(curl -fsSL $base/latest)/manifest.zst.json" -o overlays/claude-code-manifest.json
+      # pinned: https://downloads.claude.ai/claude-code-releases/latest
+      claudeCodeNewest = final.lib.importJSON ./claude-code-manifest.json;
+      claudeCode =
+        if final.lib.versionOlder unstable.claude-code.version claudeCodeNewest.version then
+          unstable.claude-code.override { manifest = claudeCodeNewest; }
+        else
+          unstable.claude-code;
     in
     {
       hermes-agent = inputs.hermes-agent.packages.${system}.default;
@@ -22,9 +35,9 @@
         })
         // {
           agents = [
-            # The channel's Claude Code build lacks fixes carried by unstable; one shared input keeps
+            # The channel's Claude Code build lacks fixes carried by unstable; one shared package keeps
             # workstations and devboxes on the same client.
-            unstable.claude-code
+            claudeCode
             # The channel's Codex build lacks fixes carried by unstable; it moves with the other agent clients
             # so workstations and devboxes cannot drift apart.
             unstable.codex
