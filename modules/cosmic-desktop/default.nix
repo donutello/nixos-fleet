@@ -12,5 +12,11 @@
   services = {
     desktopManager.cosmic.enable = true;
     displayManager.cosmic-greeter.enable = true;
+    # The login screen's on-screen keyboard outlives it at every sign-in and then takes memory without end: 12 GB in two
+    # minutes. What a person leaves running when they sign out isn't touched.
+    logind.settings.Login = {
+      KillOnlyUsers = "cosmic-greeter";
+      KillUserProcesses = true;
+    };
   };
 }
