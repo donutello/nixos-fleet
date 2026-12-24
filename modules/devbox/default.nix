@@ -336,6 +336,8 @@ in
         bind-dynamic = true;
         listen-address = lib.mapAttrsToList (_: box: box.hostAddress) cfg.boxes;
         no-hosts = true;
+        # The host's second resolver is only for when the first is silent; it knows nothing of the router's VPN.
+        strict-order = true;
       };
     };
 

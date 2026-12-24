@@ -7,16 +7,6 @@
   ...
 }:
 
-let
-  routerRulesets = [
-    "discord.srs"
-    "google_ai.srs"
-    "hodca.srs"
-    "meta.srs"
-    "russia_inside.srs"
-    "telegram.srs"
-  ];
-in
 {
   imports = [
     modules.desktop
@@ -109,11 +99,7 @@ in
         (pkgs.writeText "luci-app-podkop.apk" "example")
         (pkgs.writeText "podkop.apk" "example")
       ];
-      pinnedLists = map (name: {
-        base64 = "c2FtcGxl";
-        checksum = builtins.hashString "sha256" "sample";
-        inherit name;
-      }) routerRulesets;
+      lists = [ "russia_inside" ];
       serverAddress = fleet.publicAddresses.server;
     };
 

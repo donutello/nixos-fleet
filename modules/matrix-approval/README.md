@@ -1,8 +1,9 @@
 # Approval
 
 This module is a fleet's single approval implementation. It executes only registered commands, on the host where the
-service runs, after the responsible person approves the request in their own Matrix notices room. It is not a general
-shell, an SSH gateway or a way for an agent to acquire sudo.
+service runs, after the responsible person approves the request in their own Matrix notices room. One registered command
+takes a whole shell line: `run-as-root-PERSON`, for an admin's agents (see
+[the agents' login](../agent-readonly-ssh/README.md#one-line-as-root)).
 
 The devbox, forge and upkeep features register their own verbs here. Their privileged credentials remain with the
 owning feature on the server; a channel secret contains only the Matrix bot's credentials.

@@ -64,7 +64,8 @@ in
     services.open-webui = {
       enable = true;
       environment = {
-        DATABASE_URL = "postgresql+psycopg://open-webui@%2Frun%2Fpostgresql/open-webui";
+        # No percent sign: systemd would read it as a specifier, drop the line, and the chats would land in a local SQLite file.
+        DATABASE_URL = "postgresql+psycopg:///open-webui?host=/run/postgresql";
         ENABLE_CODE_EXECUTION = "False";
         ENABLE_COMMUNITY_SHARING = "False";
         ENABLE_DIRECT_CONNECTIONS = "False";

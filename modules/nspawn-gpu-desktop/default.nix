@@ -180,6 +180,8 @@ in
         # The veth address can appear long after dnsmasq starts, when the desktop is started by hand.
         bind-dynamic = true;
         listen-address = [ cfg.hostAddress ];
+        # The host's second resolver is only for when the first is silent; it knows nothing of the router's VPN.
+        strict-order = true;
       };
     };
 

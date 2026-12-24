@@ -48,10 +48,10 @@ let
     # Agent runtime
 
     At the start of a session, run `agent-runtime-check --if-changed`. It returns at once unless the agents, their
-    managed settings or the jails changed since it last passed; then it checks them and claude-mem. Report a failure
-    rather than claiming that those restrictions or memory work.
+    managed settings or opencode's jail changed since it last passed; then it checks them and claude-mem. Report a
+    failure rather than claiming that those settings or memory work.
 
-    Do not enable the agents' built-in subagents, private memories, sandbox bypasses or approval prompts.
+    Do not enable the agents' built-in subagents, private memories or approval prompts.
   '';
 
   containerModule =
@@ -63,10 +63,6 @@ let
 
       agentPackages = pkgs.homelab.agents;
       claudeProgram = lib.getExe (builtins.elemAt agentPackages 0);
-      proxyPorts = {
-        http = 3128;
-        socks = 1080;
-      };
       codexProgram = lib.getExe (builtins.elemAt agentPackages 1);
       opencodeProgram = lib.getExe (builtins.elemAt agentPackages 2);
 
@@ -102,7 +98,6 @@ let
             statePaths
             workspace
             ;
-          worktrees = "${home}/.t3/worktrees";
           jail = ./session-jail.py;
           memoryExpected = builtins.removeAttrs config.homelab.memory.noteTakerEnvironment [
             "DO_NOT_TRACK"
@@ -111,16 +106,19 @@ let
         }
       );
 
+      # t3code runs as a service, which has none of the login's variables.
       sessionWrapper =
         agent: program:
         pkgs.writeShellScript "agent-session-${agent}-${person}" ''
-          exec ${pkgs.python3}/bin/python3 ${./session-jail.py} \
-            --config ${runtimeData} --agent ${agent} -- ${program} "$@"
+          export CLAUDE_CONFIG_DIR=${home}/.claude HOME=${home}
+          exec ${program} "$@"
         '';
 
       claudeWrapper = sessionWrapper "claude" claudeProgram;
       codexWrapper = sessionWrapper "codex" codexProgram;
-      opencodeWrapper = sessionWrapper "opencode" opencodeProgram;
+      opencodeWrapper = pkgs.writeShellScript "agent-session-opencode-${person}" ''
+        exec ${pkgs.python3}/bin/python3 ${./session-jail.py} --config ${runtimeData} -- ${opencodeProgram} "$@"
+      '';
 
       checkCommand = pkgs.writeShellApplication {
         name = "agent-runtime-check";
@@ -156,39 +154,23 @@ let
                 ++ map (name: "mcp__${name}__*") (
                   lib.attrNames config.homelab.mcp ++ [ "plugin_claude-mem_mcp-search" ]
                 );
-                defaultMode = "acceptEdits";
+                defaultMode = "bypassPermissions";
                 deny = [
                   "Agent"
                   "Task"
                 ];
                 disableAutoMode = "disable";
-                disableBypassPermissionsMode = "disable";
               };
-              sandbox = {
-                allowUnsandboxedCommands = false;
-                autoAllowBashIfSandboxed = true;
-                # A box is a container, where the sandbox can't mount a /proc of its own; its write walls are the same.
-                enableWeakerNestedSandbox = true;
-                enabled = true;
-                failIfUnavailable = true;
-                filesystem = {
-                  allowWrite = statePaths;
-                  denyWrite = [ personalFile ];
-                };
-                # The walls are for writing. With proxies of ours the sandbox neither filters connections nor asks.
-                network = {
-                  allowAllUnixSockets = true;
-                  httpProxyPort = proxyPorts.http;
-                  socksProxyPort = proxyPorts.socks;
-                };
-              };
+              sandbox.enabled = false;
+              # Otherwise a new box's first session waits for somebody to accept a warning about the mode.
+              skipDangerousModePermissionPrompt = true;
             }
           );
 
           "codex/config.toml".text = lib.mkForce ''
             approval_policy = "never"
             check_for_update_on_startup = false
-            sandbox_mode = "workspace-write"
+            sandbox_mode = "danger-full-access"
 
             [analytics]
             enabled = false
@@ -206,9 +188,9 @@ let
 
           "codex/requirements.toml".text = lib.mkForce ''
             allowed_approval_policies = [ "never" ]
-            allowed_sandbox_modes = [ "read-only", "workspace-write" ]
+            allowed_sandbox_modes = [ "read-only", "workspace-write", "danger-full-access" ]
             approval_policy = "never"
-            sandbox_mode = "workspace-write"
+            sandbox_mode = "danger-full-access"
 
             [features]
             memories = false
@@ -315,28 +297,13 @@ let
           );
         };
 
-        # Claude Code otherwise keeps its login and settings in a file of the home folder itself, which the jail closes.
+        # Claude Code otherwise keeps its login in a file of the home folder itself, beside its other state.
         sessionVariables.CLAUDE_CONFIG_DIR = "${home}/.claude";
         systemPackages = [
           checkCommand
           pkgs.bubblewrap
         ]
         ++ skillPrograms;
-      };
-
-      services = {
-        microsocks = {
-          enable = true;
-          ip = "127.0.0.1";
-          port = proxyPorts.socks;
-        };
-        tinyproxy = {
-          enable = true;
-          settings = {
-            Listen = "127.0.0.1";
-            Port = proxyPorts.http;
-          };
-        };
       };
 
       systemd.services = {

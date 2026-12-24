@@ -17,9 +17,6 @@ let
   sitePrefix = lib.concatStringsSep "." (lib.take 2 (lib.splitString "." routerAddress));
   guestAddress = "${sitePrefix}.2.1";
   iotAddress = "${sitePrefix}.1.1";
-  listDirectory = "/etc/podkop/lists";
-  localListOrigin = "http://127.0.0.1:8080";
-
   ipv4Value =
     address: lib.foldl' (value: octet: value * 256 + lib.toInt octet) 0 (lib.splitString "." address);
 
@@ -61,62 +58,10 @@ let
     inherit (record) name;
   }) domainRecords;
 
-  orderedPinnedLists = lib.sort (a: b: a.name < b.name) cfg.podkop.pinnedLists;
-
-  pinnedListFiles = map (list: {
-    inherit (list) base64 checksum;
-    path = "${listDirectory}/${list.name}";
-  }) orderedPinnedLists;
-
-  listUrl = name: "${localListOrigin}/${name}";
-
-  proxiedListUrls = map (list: listUrl list.name) orderedPinnedLists;
-
-  requiredPodkopLists = [
-    "discord.srs"
-    "google_ai.srs"
-    "hodca.srs"
-    "meta.srs"
-    "russia_inside.srs"
-    "telegram.srs"
-  ];
-
-  missingPodkopLists = lib.filter (
-    required: !(builtins.elem required (map (list: list.name) cfg.podkop.pinnedLists))
-  ) requiredPodkopLists;
-
-  directDomains = lib.unique (
-    lib.sort (a: b: a < b) (
-      [
-        "cache.nixos-cuda.org"
-        "cache.nixos.org"
-        "channels.nixos.org"
-      ]
-      ++ cfg.podkop.directDomains
-      ++ [
-        fleet.agentSites.domain
-        fleet.domain
-      ]
-    )
-  );
-
-  # The raw outbound form carries the pin; podkop's URL form silently drops it.
-  outbound = builtins.toJSON {
-    obfs = {
-      password = cfg.podkop.obfuscationPassword;
-      type = "salamander";
-    };
-    password = cfg.podkop.authentication;
-    server = cfg.podkop.serverAddress;
-    server_ports = [ "20000:50000" ];
-    tag = "proxy";
-    tls = {
-      certificate_public_key_sha256 = [ fleet.vpn.upstreamPublicKeySha256 ];
-      enabled = true;
-    }
-    // lib.optionalAttrs (cfg.podkop.serverName != null) { server_name = cfg.podkop.serverName; };
-    type = "hysteria2";
-  };
+  # The link form can't carry the exit's key pin, so the obfuscation password is what tells our exit from another.
+  proxyLink =
+    "hy2://${cfg.podkop.authentication}@${cfg.podkop.serverAddress}:20000,20000-50000/"
+    + "?insecure=1&obfs=salamander&obfs-password=${cfg.podkop.obfuscationPassword}&sni=www.google.com";
 
   wanSection = {
     _type = "interface";
@@ -494,10 +439,10 @@ in
         type = deploySecret;
         description = "Deploy-time reference to the Hysteria2 authentication value.";
       };
-      directDomains = mkOption {
-        default = [ ];
-        type = types.listOf types.str;
-        description = "Additional domain suffixes that bypass the VPN, including tracker names.";
+      lists = mkOption {
+        type = types.nonEmptyListOf types.str;
+        example = [ "russia_inside" ];
+        description = "podkop's ready-made lists that go through the VPN, by the names its page shows.";
       };
       obfuscationPassword = mkOption {
         type = deploySecret;
@@ -507,23 +452,6 @@ in
         type = types.nonEmptyListOf (types.either types.str types.path);
         description = "Pinned podkop and LuCI-application packages for the target image.";
       };
-      pinnedLists = mkOption {
-        type = types.nonEmptyListOf (
-          types.submodule {
-            options = {
-              base64 = mkOption {
-                type = types.str;
-                description = "Base64-encoded contents of the fetched ruleset.";
-              };
-              checksum = mkOption {
-                type = types.str;
-                description = "Checksum used by nuci to recognise an unchanged target file.";
-              };
-              name = mkOption { type = types.strMatching "[a-z0-9_]+\\.srs"; };
-            };
-          }
-        );
-      };
       proxiedDomains = mkOption {
         default = [ ];
         type = types.listOf types.str;
@@ -532,11 +460,6 @@ in
       serverAddress = mkOption {
         type = types.str;
         description = "Public IPv4 address of the VPN exit used by this router.";
-      };
-      serverName = mkOption {
-        default = null;
-        type = types.nullOr types.str;
-        description = "TLS server name, omitted when the upstream does not require one.";
       };
     };
 
@@ -676,33 +599,35 @@ in
         assertion = lib.subtractLists cfg.sockets iotSockets == [ ];
         message = "homeRouter.iot.sockets names a socket that homeRouter.sockets lacks.";
       }
-      {
-        assertion = builtins.match "[A-Za-z0-9+/]{43}=" fleet.vpn.upstreamPublicKeySha256 != null;
-        message = "fleet.vpn.upstreamPublicKeySha256 must be a SHA-256 hash in base64.";
-      }
-      {
-        assertion = missingPodkopLists == [ ];
-        message = "homeRouter.podkop.pinnedLists lacks: ${lib.concatStringsSep ", " missingPodkopLists}";
-      }
     ];
 
-    # Their settings are files, which nothing watches; uhttpd serves podkop its lists, so it comes first.
-    router.deploy.restart = [
-      "uhttpd"
-    ]
-    ++ lib.optional (cfg.iot != null && cfg.iot.reflectMdns) "avahi-daemon"
-    ++ [ "podkop" ];
+    # Their settings are files, which nothing watches.
+    router.deploy.restart = lib.optional (cfg.iot != null && cfg.iot.reflectMdns) "avahi-daemon" ++ [
+      "podkop"
+      "root-password"
+    ];
 
     uci = {
       files = lib.sort (a: b: a.path < b.path) (
-        pinnedListFiles
-        ++ avahiFiles
+        avahiFiles
         ++ wakeOnLanFiles
         ++ [
           {
             content = guestButtonScript;
             executable = true;
             path = "/etc/rc.button/BTN_9";
+          }
+          {
+            # LuCI warns while the system's own password is empty, whatever its sign-in asks for.
+            content = ''
+              #!/bin/sh /etc/rc.common
+              START=95
+              start() {
+                sed -i 's|^root:[^:]*:|root:${cfg.luciPasswordHash}:|' /etc/shadow
+              }
+            '';
+            executable = true;
+            path = "/etc/init.d/root-password";
           }
           {
             content = guestWifiScript;
@@ -940,19 +865,13 @@ in
           // peerSections;
 
           podkop = {
-            direct = {
-              _type = "section";
-              connection_type = "exclusion";
-              user_domain_list_type = "dynamic";
-              user_domains = directDomains;
-            };
             main = {
               _type = "section";
+              community_lists = cfg.podkop.lists;
               connection_type = "proxy";
               enable_udp_over_tcp = false;
-              outbound_json = outbound;
-              proxy_config_type = "outbound";
-              remote_domain_lists = proxiedListUrls;
+              proxy_config_type = "url";
+              proxy_string = proxyLink;
               user_domain_list_type = "dynamic";
               user_domains = cfg.podkop.proxiedDomains;
             };
@@ -963,9 +882,13 @@ in
               config_path = "/etc/sing-box/config.json";
               dns_server = "77.88.8.8";
               dns_type = "udp";
-              enable_yacd = true;
-              enable_yacd_wan_access = false;
-              service_listen_address = routerAddress;
+              # GitHub, where the lists come from, isn't always reachable directly.
+              download_lists_via_proxy = true;
+              download_lists_via_proxy_section = "main";
+              source_network_interfaces = [
+                "br-lan"
+                "homeEntrance"
+              ];
               update_interval = "1d";
             };
           };
@@ -990,14 +913,6 @@ in
               "2.ru.pool.ntp.org"
               "3.ru.pool.ntp.org"
             ];
-          };
-
-          # podkop reads binary rulesets only from URLs; loopback keeps the pinned copies offline.
-          uhttpd.podkop = {
-            _type = "uhttpd";
-            home = listDirectory;
-            listen_http = [ "127.0.0.1:8080" ];
-            redirect_https = false;
           };
 
           wireless = {

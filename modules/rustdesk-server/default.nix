@@ -1,5 +1,6 @@
 {
   config,
+  fleet,
   lib,
   secrets,
   ...
@@ -33,10 +34,14 @@
       "-k"
       "_"
     ];
-    signal.extraArgs = [
-      "-k"
-      "_"
-    ];
+    signal = {
+      extraArgs = [
+        "-k"
+        "_"
+      ];
+      # hbbs doesn't start without a relay's name; clients that leave theirs blank are told this one.
+      relayHosts = lib.mkDefault [ fleet.domain ];
+    };
   };
 
   systemd = {

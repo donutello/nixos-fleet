@@ -51,7 +51,7 @@ run it again; starting it after the driver is loaded does not repair the allocat
 which refuses a BAR the kernel never placed. Do not enlarge the windows to work around a failure: the root port must
 also fit the second BAR and the alignment required by BAR1.
 
-Keep `podman-flash-next.service` stopped while any main card lacks its window. If a reboot with a successful
+Keep `podman-main-model.service` stopped while any main card lacks its window. If a reboot with a successful
 `gpu-bar-fit` run still leaves a card without BAR1, investigate the firmware's above-4G PCI allocation and the card
 itself before enabling the model.
 
@@ -75,7 +75,7 @@ rather than relying on the command's exit code.
 Then stop every consumer of the main cards, including the model:
 
 ```sh
-sudo systemctl stop podman-flash-next.service
+sudo systemctl stop podman-main-model.service
 ```
 
 Run `p2p_test.py` in the model's image, giving the container `--device nvidia.com/gpu=all --ipc=host`. The test enables
@@ -96,7 +96,7 @@ Never use `ForceP2P`. With the mailbox still locked, forcing P2P can send a peer
 kernel. After a passing test, restore the model:
 
 ```sh
-sudo systemctl start podman-flash-next.service
+sudo systemctl start podman-main-model.service
 ```
 
 ## Diagnose card alerts

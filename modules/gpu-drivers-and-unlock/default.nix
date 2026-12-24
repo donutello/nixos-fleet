@@ -358,7 +358,7 @@ in
           "nvidia-container-toolkit-cdi-generator.service"
           "nvidia-persistenced.service"
           "nvidia-pstated.service"
-          "podman-flash-next.service"
+          "podman-main-model.service"
         ];
         description = "Wait for the NVIDIA cards' device files";
         serviceConfig = {
@@ -377,7 +377,7 @@ in
         unitConfig.ConditionPathExists = helperDevices;
       };
 
-      podman-flash-next = lib.mkIf configuredMain {
+      podman-main-model = lib.mkIf configuredMain {
         enable = mainCards != [ ];
         unitConfig = lib.mkIf (mainDevices != [ ]) {
           ConditionPathExists = mainDevices;

@@ -60,8 +60,12 @@ in
         checkReversePath = "loose";
         filterForward = false;
       };
-      # DHCP's resolver sorts first with the scripted backend, leaving a domestic resolver for a router that stops answering.
+      # For a router that stops answering.
       nameservers = [ "77.88.8.8" ];
+      # NixOS ranks the fixed resolver above DHCP's; asked first, it would lead around the router's VPN.
+      resolvconf.extraConfig = ''
+        interface_order='lo lo[0-9]* *.dhcp'
+      '';
       # An IPv6 link address arrives first and reaches nothing; downloads at boot started on it and failed.
       dhcpcd.wait = "ipv4";
       nftables.enable = true;

@@ -1,30 +1,26 @@
 # Agent runtime
 
-This module gives each devbox the same three agents, managed restrictions, session memory and locked t3code
-launchers. The devbox README covers projects and ordinary box use; this README covers the runtime's boundaries,
-verification and recovery.
+This module gives each devbox the same three agents, managed settings, session memory and locked t3code launchers. The
+devbox README covers projects and ordinary box use; this README covers what the agents may do, verification and
+recovery.
 
-## The two write walls
+## What the agents may do
 
-Two independent mechanisms keep an agent inside its assigned folder:
+**Claude Code and Codex run unrestricted**, for every person with a box: no sandbox, no jail and no permission
+questions, in t3code and in a terminal. They can do on the box whatever its person can, so whatever a session brings
+into the box is in their hands too: tokens in the home folder, and an SSH agent forwarded by an editor or `ssh -A`. The
+boundary is between the box and the servers (ADR-0023). Do not forward an SSH agent that opens a server's root account
+to a box, unless the agents are meant to have it.
 
-1. **The agent's own managed sandbox.** Claude Code must use its sandbox, cannot run unsandboxed commands or switch to
-   a bypass mode, and has its general-purpose subagent tools denied. Codex is pinned to workspace-write mode with no
-   approval prompts, and its private memories and multi-agent features are pinned off. These settings are managed by
-   the box, not by a project or session.
-2. **The session jail.** t3code's locked launchers put every session inside bubblewrap. The system is read-only except
-   for the session's folder, the box's `/tmp` and the programs' own state directories. `~/.agents/me.md` remains
-   read-only. An agent that changed its own sandbox settings would still meet this outer jail.
+Their general-purpose subagents, private memories and Codex's multi-agent features stay off, by settings the box manages.
 
-A box is a container, so neither wall can mount a `/proc` of its own: a session sees the box's other processes, and
-Claude Code runs in its container mode (`enableWeakerNestedSandbox`). Writes are refused all the same.
+`~/.agents/me.md` steers every agent in every project, so a new line still waits for its person's approval. For Claude
+Code and Codex that is a rule, not a wall.
 
-Start an agent below the box's workspace root. Claude Code and Codex receive the folder in which they were started as
-their writable workspace. Their package caches, session history and other declared program state remain writable where
-those programs normally keep it.
-
-The walls limit **writes**, not reads or network connections. Do not treat either one as a boundary around what an
-agent can read or contact.
+**opencode stays inside its folder.** Its managed permissions and a bubblewrap jail around it both hold it there: the
+system is read-only except for the workspace root, the box's `/tmp` and the programs' own state directories. The jail
+limits **writes**, not reads or network connections. A box is a container, so the jail can't mount a `/proc` of its own
+and the session sees the box's other processes.
 
 ### opencode refuses instead of asking
 
@@ -58,7 +54,7 @@ Each instruction file ends with its `## Learnings` list. Do not keep private age
 `CLAUDE.md` or repository-local `.agents` instruction files. claude-mem is searchable session history, not an
 instruction store.
 
-Agents cannot write `me.md`. Request one approved line with:
+Agents do not write `me.md` themselves. Request one approved line with:
 
 ```sh
 approval-request HOST devbox-me-append-PERSON 'ONE NONEMPTY PRINTABLE LINE'
@@ -86,18 +82,18 @@ agent-runtime-check
 
 The check fails rather than merely printing a warning. It verifies:
 
-- the effective managed restrictions, disabled private memories and disabled general-purpose subagents;
+- the managed settings: unrestricted Claude Code and Codex, no private memories, no general-purpose subagents;
 - Claude Code's managed-settings source;
 - Codex's enforcement against a deliberate project override;
 - opencode's managed configuration;
-- all three session jails, including allowed writes and refused writes outside the session and to `me.md`; and
+- opencode's jail, including allowed writes and refused writes outside the workspace and to `me.md`; and
 - claude-mem's health, effective settings, search path and a live note-taker request.
 
 The final stage includes `agent-memory-check`. It needs the box's memory worker and the configured inference gateway
 to be reachable. A failed live request does not damage the local note store.
 
 After a memory reset or index rebuild, `agent-memory-check` is also the standalone verification command. Report any
-failure; do not claim that restrictions or memory work until the relevant check passes.
+failure; do not claim that the settings or memory work until the relevant check passes.
 
 ## Disconnects, restarts and resumption
 
@@ -176,7 +172,7 @@ After an admin provides the replacement box:
      automatically. To reset a stale cache, delete that directory and run the search again; the source files remain
      authoritative.
 7. **Verify the replacement.** Run `agent-runtime-check`. Until it passes, treat the runtime as unverified rather than
-   working around a failed restriction, jail or memory check.
+   working around a failed settings, jail or memory check.
 
 The full replacement procedure, including sites, tunnels and other box state, is in
 [Replace a box](../devbox/README.md#replace-a-box).

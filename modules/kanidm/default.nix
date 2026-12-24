@@ -123,7 +123,7 @@ let
         };
         displayName = "Nextcloud";
         originLanding = "${origin}/";
-        redirectUrls = [ "${origin}/index.php/apps/user_oidc/code" ];
+        redirectUrls = [ "${origin}/apps/user_oidc/code" ];
       };
     open-webui =
       let
@@ -231,7 +231,9 @@ let
       KANIDM_PASSWORD="$(cat "${config.age.secrets.login-idm-admin.path}")" kanidm login --name idm_admin
       kanidm group account-policy credential-type-minimum idm_all_persons mfa --name idm_admin
 
-      if ! kanidm service-account get "${serviceAccountName}" --name idm_admin >/dev/null 2>&1; then
+      # `get` succeeds for an account that doesn't exist, and prints nothing about it.
+      if ! kanidm service-account get "${serviceAccountName}" --name idm_admin |
+        grep -F "name: ${serviceAccountName}" >/dev/null; then
         kanidm service-account create \
           "${serviceAccountName}" \
           "Agents' sites provisioning" \

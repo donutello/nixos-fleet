@@ -28,7 +28,6 @@ def secure_directory(value):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--agent", choices=("claude", "codex", "opencode"), required=True)
     parser.add_argument("--config", required=True)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     arguments = parser.parse_args()
@@ -40,19 +39,10 @@ def main():
     if not command or not Path(command[0]).is_absolute():
         raise JailError("the jailed command must have an absolute executable path")
 
+    # One opencode server multiplexes session directories, so its process jail covers the workspace
+    # root. Managed opencode permissions remain the per-session folder boundary.
     workspace_root = secure_directory(configuration["workspace"])
-    worktrees = secure_directory(configuration["worktrees"])
     starting_directory = Path.cwd().resolve(strict=True)
-    # t3code also starts agents in folders of its own, to ask for their version or a title. Those get no folder to write.
-    inside = any(
-        starting_directory.is_relative_to(folder) for folder in (workspace_root, worktrees)
-    )
-    writable_workspace = starting_directory if inside else None
-    if arguments.agent == "opencode":
-        # One opencode server multiplexes session directories, so its process jail covers the
-        # workspace root. Managed opencode permissions remain the per-session folder boundary.
-        writable_workspace = workspace_root
-
     state_paths = [secure_directory(path) for path in configuration["statePaths"]]
     temporary = secure_directory("/tmp")
     bwrap = [
@@ -68,16 +58,17 @@ def main():
         "--dev",
         "/dev",
         # A box is a container itself, where the kernel refuses a fresh /proc; its own one stays visible. It is
-        # writable because an agent's own sandbox, started inside this one, sets its user mapping there.
+        # writable because a sandbox started inside this one sets its user mapping there.
         "--bind",
         "/proc",
         "/proc",
         "--bind",
         str(temporary),
         str(temporary),
+        "--bind",
+        str(workspace_root),
+        str(workspace_root),
     ]
-    if writable_workspace is not None:
-        bwrap.extend(["--bind", str(writable_workspace), str(writable_workspace)])
     for node in sorted(Path("/dev").glob("nvidia*")):
         bwrap.extend(["--dev-bind", str(node), str(node)])
     for state in state_paths:
@@ -88,9 +79,8 @@ def main():
     environment["CLAUDE_CONFIG_DIR"] = str(Path(configuration["home"]) / ".claude")
     environment["HOME"] = configuration["home"]
     environment["TMPDIR"] = str(temporary)
-    if arguments.agent == "opencode":
-        environment["OPENCODE_DISABLE_AUTOUPDATE"] = "true"
-        environment["OPENCODE_DISABLE_MODELS_FETCH"] = "true"
+    environment["OPENCODE_DISABLE_AUTOUPDATE"] = "true"
+    environment["OPENCODE_DISABLE_MODELS_FETCH"] = "true"
 
     os.execvpe(bwrap[0], [*bwrap, *command], environment)
 

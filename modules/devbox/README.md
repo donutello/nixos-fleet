@@ -2,7 +2,8 @@
 
 A devbox is a persistent NixOS container on its importing host, one for each person in `fleet.people`. It holds that
 person's projects, agent sessions and tools, but no fleet administrator private key, server sudo password or approval
-token. Agents inspect servers through their separate read-only login; changes go through the approval service.
+token. Agents look at servers through their separate login, which changes nothing; changes go through the approval
+service.
 
 The host assigns every box's addresses, SSH port, memory limit, UID and storage roots through `homelab.devbox.boxes`.
 Read those values in the fleet's host configuration rather than assuming another fleet's assignments. In this
@@ -143,7 +144,7 @@ The tool servers have these box defaults:
 | `find-passages` | Finds relevant passages in named files, with an optional slower model-read tier | On |
 | `inbox` | Provides the fleet agent's private message store | Never available for project selection on a box |
 | `look-at-pictures` | Provides `look`, the main language model's answer about a picture or clip | On |
-| `look-at-servers` | Runs a read-only command on one of the fleet's servers | On |
+| `look-at-servers` | Runs any command on one of the fleet's servers where nothing can be changed, or, once you approve it in chat, a line as root | On |
 | `look-at-video` | Asks the fleet's main language model about video clips | Off |
 | `look-up-nixos` | Looks up NixOS options, packages and versions before an agent writes Nix | On |
 | `make-pictures` | Generates or edits pictures with the compute-card tools | Off |
@@ -172,18 +173,17 @@ went:
 
 - A lesson that would make sense in a stranger's clone belongs in that repository's `AGENTS.md`.
 - A lesson about this box, workspace or workflow belongs in `.agents/workspace.md`.
-- A lesson about you in every project belongs in `~/.agents/me.md`, but agents cannot write that file. Request the
+- A lesson about you in every project belongs in `~/.agents/me.md`, but agents do not write that file themselves. Request the
   approved command described under [Approvals](#approvals).
 
 ### Where agents may write
 
-Claude Code, Codex and opencode may write only in the folder where their session started and in `/tmp`. Their own
-sandboxes enforce this, and the outer session jail makes the rest of the system read-only apart from `/tmp` and the
-programs' state folders. `me.md` remains read-only even if an agent changes its own sandbox settings.
+Claude Code and Codex run unrestricted and never ask: they can write wherever you can. The rules tell them to keep a
+session's work in the folder it started in and in `/tmp`, unless the task names another place.
 
-Claude Code and Codex run without asking for every tool call. opencode is more restricted: it reads nothing outside
-its folder and does not ask for exceptions. A file or command outside that folder is refused immediately, without a
-request to the person. Give work needing wider access to another agent rather than trying to evade the refusal.
+opencode is walled in: it reads and writes nothing outside its folder and does not ask for exceptions. A file or command
+outside that folder is refused immediately, without a request to the person. Give work needing wider access to another
+agent rather than trying to evade the refusal.
 
 Claude Code's output style is each person's own choice, set as `claudeCodeOutputStyle` in that person's
 `fleet.people` entry. On the box, a per-user service writes only `outputStyle` into that person's own

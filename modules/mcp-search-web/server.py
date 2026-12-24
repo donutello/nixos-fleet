@@ -49,6 +49,7 @@ CHUNK_CHARS = 8000
 PAGE_CHARS = 20000
 SOURCES = 8
 SOURCE_CHARS = 1500
+THINKING_TOKENS = 2000
 
 RESULTS = r"""(() => {
   const own = /(^|\.)(google|yandex|ya)\.[a-z.]+$/;
@@ -309,9 +310,9 @@ async def chat(
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ],
-        "max_tokens": max_tokens,
-        # Thinking would use up the short answers' room before a word of them is written.
-        "chat_template_kwargs": {"enable_thinking": False},
+        # The model always thinks first; without room for that, a short answer never gets a word.
+        "max_tokens": max_tokens + THINKING_TOKENS,
+        "reasoning_effort": "low",
         "temperature": 0,
     }
     if schema:

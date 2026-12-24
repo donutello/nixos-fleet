@@ -20,8 +20,8 @@ agent-ping on <thread>
 ```
 
 Run this from the person's own t3code terminal, not from the agent session. The service exposes no mode-change
-operation to agents, and the session jail cannot write the state file directly. An agent therefore cannot put its own
-session into ping mode.
+operation to agents, and opencode's jail cannot write the state file directly. Claude Code and Codex have no jail, so for
+them it is a rule: an agent does not put its own session into ping mode.
 
 To stop new pings for that thread:
 

@@ -334,8 +334,8 @@ let
           tag = "remote-dns";
           type = "https";
         }
+        # Without a detour it goes out directly; sing-box refuses to start when a server names a plain direct outbound.
         {
-          detour = "direct-out";
           server = "77.88.8.8";
           tag = "local-dns";
           type = "https";

@@ -19,6 +19,9 @@ The importing host must set:
 
 Set `homelab.backup.peer` as required by the [backup module](../restic-backup/README.md).
 
+On an empty store the certificate is registered only after the server's first start, and until the next one its own ports
+show a self-signed one. So after an installation run `systemctl restart stalwart.service` once.
+
 ## Sign in as administrator
 
 Sign in with username `admin` and the current underlying administrator password. This is the recovery administrator,

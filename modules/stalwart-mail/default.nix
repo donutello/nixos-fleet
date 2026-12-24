@@ -100,6 +100,8 @@ let
       export STALWART_USER=${lib.escapeShellArg config.services.stalwart.admin.username}
       STALWART_PASSWORD="$(systemd-creds cat admin)"
       export STALWART_PASSWORD
+      # stalwart-cli stops when it can't keep the server's schema somewhere, and the unit's home is read-only.
+      export XDG_CACHE_HOME=/tmp
 
       STALWART_RECOVERY_ADMIN="$STALWART_USER:$STALWART_PASSWORD" \
         STALWART_RECOVERY_MODE=1 \
@@ -146,6 +148,7 @@ let
       export STALWART_USER=${lib.escapeShellArg config.services.stalwart.admin.username}
       STALWART_PASSWORD="$(systemd-creds cat mail-admin)"
       export STALWART_PASSWORD
+      export XDG_CACHE_HOME=/tmp
       exec stalwart-cli apply --file ${spamRulesPlan}
     '';
   };

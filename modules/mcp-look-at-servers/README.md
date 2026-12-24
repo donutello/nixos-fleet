@@ -1,10 +1,13 @@
 # Looking at the servers
 
-`mcp-look-at-servers` gives a box's agents one tool, `look`: it runs a read-only command on one of the fleet's servers and
-returns what it printed. It is on by default. The login behind it is
+`mcp-look-at-servers` gives a box's agents two tools. It is on by default. The login behind it is
 [agent-readonly-ssh](../agent-readonly-ssh/README.md), which every machine with the `server` profile has.
 
-It can't change anything. For that an agent uses `approval-request`, and its person agrees in chat.
+- `look` runs a command and returns what it printed. Nobody is asked, because nothing can be changed: `run LINE` takes any
+  shell line, but can neither write nor use the network.
+- `run_as_root` posts one shell line in its person's notices room and runs it as root once they approve it there. It works
+  on a server that runs the [approval service](../matrix-approval/README.md) with a channel for that person, and only for a
+  fleet's admins. After two minutes without an answer it returns the request's ID, and `look` with `wait ID` picks the result up.
 
 ## The servers
 

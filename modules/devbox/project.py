@@ -469,10 +469,11 @@ def check(root, configuration):
         require((root / relative).is_file(), f"missing {relative}")
     for relative in (".agents/skills", "tickets/done", "worktrees"):
         require((root / relative).is_dir(), f"missing directory {relative}")
+    # The workspace's own variables and keys may follow these two lines.
     require(
         (root / ".envrc").is_file()
-        and (root / ".envrc").read_text(encoding="utf-8") == ENVRC,
-        ".envrc must load ./nix and refresh the project",
+        and (root / ".envrc").read_text(encoding="utf-8").startswith(ENVRC),
+        ".envrc must start by loading ./nix and refreshing the project",
     )
     require_link(root / ".agents" / "me.md", str(personal_file(configuration)))
     require_link(root / ".claude" / "skills", "../.agents/skills")

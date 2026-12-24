@@ -129,10 +129,9 @@ def chat(endpoint, content, max_tokens):
         "messages": [{"role": "user", "content": content}],
         "max_tokens": max_tokens,
         "temperature": 0,
-        "ignore_eos": True,
+        "reasoning_effort": "low",
         "stream": True,
         "stream_options": {"include_usage": True},
-        "chat_template_kwargs": {"enable_thinking": False},
     }
     started = time.monotonic()
     first_token = None
@@ -168,7 +167,7 @@ def wait_for_answer(endpoint, timeout):
     last_error = None
     while True:
         try:
-            result = chat(endpoint, "Reply with the single word: ready.", 64)
+            result = chat(endpoint, "Reply with the single word: ready.", 2048)
             if not result["answer"].strip():
                 raise RuntimeError("the server returned an empty answer")
             return {

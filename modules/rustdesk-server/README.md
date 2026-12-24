@@ -55,7 +55,7 @@ On every controlling and controlled client, open **Settings → Network → ID/R
 | Field | Value |
 |---|---|
 | ID Server | The DNS name on which the fleet publishes this RustDesk server. With the default ports, no port suffix is needed; `:21116` is also accepted. |
-| Relay Server | Leave blank. The client infers the relay on the same host at port 21117. |
+| Relay Server | Leave blank. The signal server names the relay: the fleet's domain at port 21117, or what `signal.relayHosts` says. |
 | API Server | Leave blank. Account login and the web console are Pro features, not part of this OSS service. |
 | Key | The server's public key: the base64 value printed as `Public Key:`, without the label or surrounding whitespace. If an `id_ed25519.pub` file was saved separately, this is its trimmed contents. |
 

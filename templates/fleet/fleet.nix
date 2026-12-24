@@ -61,7 +61,7 @@ in
     main = {
       baseUrl = "https://ai-server.${domain}/v1";
       contextTokens = 262144;
-      model = "qwen3.8-flash-next";
+      model = "main-model";
     };
   };
 

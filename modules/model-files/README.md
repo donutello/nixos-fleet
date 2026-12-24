@@ -109,7 +109,7 @@ default-branch history. With the default endpoint and the usual `main` branch, t
 Use the repository's actual moving default branch if it is not `main`. There is no separate report-only comment
 syntax.
 
-Ordinary revisions can be bumped by the weekly version proposal. The main model's checkpoint and drafter revisions
+Ordinary revisions can be bumped by the weekly version proposal. The main model's weights
 are report-only: a new revision is listed with the large download and any conversion work it needs, rather than
 changed automatically. After reviewing that report, update the pin in a normal change, prefetch it successfully and
 restart the consumers as above. The prefetch downloads the declared files; it does not perform a model conversion.

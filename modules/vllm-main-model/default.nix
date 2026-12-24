@@ -8,6 +8,8 @@
 
 let
   cfg = config.homelab.mainModel;
+  # The port reserves its buffers by this number: with 8 a short prompt already ends the server. places.py lets fewer through.
+  slots = 16;
   places = lib.length cfg.places.people + cfg.places.shared + cfg.places.helpers;
   configuredMainNames = lib.attrNames (
     lib.filterAttrs (_: card: lib.elem "main" card.roles) config.homelab.gpu.cards
@@ -45,7 +47,6 @@ let
   };
   placesPort = 8013;
   checkpoint = config.homelab.modelFiles.artifacts.main-model-checkpoint;
-  drafter = config.homelab.modelFiles.artifacts.main-model-drafter;
 
   deployments = lib.mapAttrsToList (name: alias: {
     litellm_params = {
@@ -56,68 +57,8 @@ let
     model_name = name;
   }) (lib.removeAttrs aliases [ modelName ]);
 
-  # pinned: https://hub.docker.com/r/vllm/vllm-openai/tags
-  image = "localhost/main-model:1a001d58-cu129-torchcodec-cpu";
-  site = "/usr/local/lib/python3.12/dist-packages";
-  vllmRevision = "1a001d584244bd21829a5e5bd4a376ea141c0ce3";
-
-  recipe = pkgs.fetchFromGitHub {
-    owner = "misericorde98";
-    repo = "a100pro-qwen38-flash-next-vllm";
-    # pinned: https://github.com/misericorde98/a100pro-qwen38-flash-next-vllm/commits
-    rev = "d4bba8ae3cc43ac2345953d3c8da0a8f36ae5561";
-    hash = "sha256-PC7uDrvW/j2giEmnlA1conv3tMfwzw5pLElnk/KpCpE=";
-  };
-
-  # Patches apply to the image's own source, not to a newer upstream checkout.
-  overlay =
-    let
-      file =
-        path: hash:
-        pkgs.fetchurl {
-          url = "https://raw.githubusercontent.com/vllm-project/vllm/${vllmRevision}/${path}";
-          inherit hash;
-        };
-      originals = {
-        "vllm/model_executor/models/config.py" = "sha256-TJRmQJOf0E9J8eiQpT12Lp7L96GWuZfz+mk7CheO5Nk=";
-        "vllm/models/qwen4_exp/common/ngram_embedding.py" =
-          "sha256-uaDcoKgQbsavDgMuxKfoHDtDuDk70g1X8GwxSVUe2zI=";
-        "vllm/models/qwen4_exp/common/ple.py" = "sha256-WF+rsBoU+AcSUeUokYQ83BNA91tNcXOr9HSOK6h0a3Y=";
-        "vllm/models/qwen4_exp/nvidia/hyperconnection.py" =
-          "sha256-PPQmcrvyG5egcPyJAd206s+mbbTgWRMYflQx+e6QVgE=";
-        "vllm/models/qwen4_exp/nvidia/low_latency_gemm.py" =
-          "sha256-LaJFqkV8skQyqtf2Jh6dWoaqPfOeFat6RQUeV93RBWA=";
-        "vllm/models/qwen4_exp/nvidia/model.py" = "sha256-FDwLnjfMvYKcfkD3LAPDrf5nwoufloBCf51/Ahqpy3I=";
-        "vllm/v1/worker/gpu/spec_decode/rejection_sampler_utils.py" =
-          "sha256-7x1AvzEUDrZEqPO3oAM3MgnWqOKX8FnnDqZs9JctjZA=";
-      };
-    in
-    pkgs.runCommand "main-model-vllm-overlay" { nativeBuildInputs = [ pkgs.patch ]; } ''
-      ${lib.concatLines (
-        lib.mapAttrsToList (path: hash: "install -Dm644 ${file path hash} $out/${path}") originals
-      )}
-      for patch in ${recipe}/overlay/patches/*.diff; do
-        patch -s -p1 -d "$out" < "$patch"
-      done
-      # vllm-project/vllm#66048: rejected drafts could read past a request's logits and kill the worker. A newer image has it.
-      patch -s -p1 -d "$out" < ${./rejection-sampler-race.patch}
-      cp ${recipe}/overlay/files/sm80_hc.py $out/vllm/models/qwen4_exp/nvidia/
-      cp ${recipe}/overlay/files/sm80_route.py $out/vllm/models/qwen4_exp/nvidia/
-      cp ${recipe}/overlay/files/sm80_se.py $out/vllm/models/qwen4_exp/nvidia/
-    '';
-
-  overlayFiles = [
-    "vllm/model_executor/models/config.py"
-    "vllm/models/qwen4_exp/common/ngram_embedding.py"
-    "vllm/models/qwen4_exp/common/ple.py"
-    "vllm/models/qwen4_exp/nvidia/hyperconnection.py"
-    "vllm/models/qwen4_exp/nvidia/low_latency_gemm.py"
-    "vllm/models/qwen4_exp/nvidia/model.py"
-    "vllm/models/qwen4_exp/nvidia/sm80_hc.py"
-    "vllm/models/qwen4_exp/nvidia/sm80_route.py"
-    "vllm/models/qwen4_exp/nvidia/sm80_se.py"
-    "vllm/v1/worker/gpu/spec_decode/rejection_sampler_utils.py"
-  ];
+  # Built by hand from ./image, as the README says.
+  image = "localhost/main-model:1ebed98-mc2-h";
 
   p2pScript = pkgs.writeText "main-model-p2p-check.py" ''
     import os
@@ -219,16 +160,6 @@ in
     };
   };
 
-  options.homelab.mainModel.sharedPinnedTable = lib.mkOption {
-    default = false;
-    description = ''
-      Whether both card processes share one pinned host-memory table. The default keeps the measured
-      per-process copies. Sharing requires a loader implementation that publishes and maps the same
-      pinned allocation in both processes.
-    '';
-    type = lib.types.bool;
-  };
-
   config = {
     assertions = [
       {
@@ -240,8 +171,8 @@ in
         message = "main-model requires exactly two configured cards with the main role.";
       }
       {
-        assertion = !cfg.sharedPinnedTable;
-        message = "main-model.sharedPinnedTable cannot be enabled without a cross-process table loader.";
+        assertion = places <= slots;
+        message = "homelab.mainModel.places adds up to more requests than the model server takes.";
       }
     ];
 
@@ -257,18 +188,19 @@ in
 
       modelFiles.artifacts = {
         main-model-checkpoint = {
-          consumers = [ "podman-flash-next.service" ];
-          repo = "densohax/Qwen3.8-Flash-Next-heretic2-W4A16-FP8PLE";
-          # pinned: https://huggingface.co/densohax/Qwen3.8-Flash-Next-heretic2-W4A16-FP8PLE/commits/main
+          # The repository may gain the same weights in other formats.
+          allowPatterns = [
+            "LICENSE.md"
+            "README.md"
+            "consolidated*"
+            "params.json"
+            "tekken.json"
+          ];
+          consumers = [ "podman-main-model.service" ];
+          repo = "mistralai/NemoChonk-Nano-95B-A7B-Preview";
+          # pinned: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/commits/main
           # Report a new revision rather than fetching it unattended.
-          revision = "705a2ce7f529f61bcd94723bcde66866e0b63286";
-        };
-        main-model-drafter = {
-          consumers = [ "podman-flash-next.service" ];
-          repo = "incoai/Qwen3.8-Flash-Next-DFlash2";
-          # pinned: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2/commits/main
-          # Report a new revision rather than fetching it unattended.
-          revision = "a22a1744e85c17364dcc54a6a420af7135d4c7f6";
+          revision = "001e8a39c5a0559a4da5683056bcc5547f0a2a18";
         };
       };
     };
@@ -299,8 +231,8 @@ in
         wantedBy = [ "multi-user.target" ];
       };
       main-model-report = {
-        after = [ "podman-flash-next.service" ];
-        requires = [ "podman-flash-next.service" ];
+        after = [ "podman-main-model.service" ];
+        requires = [ "podman-main-model.service" ];
         script = ''
           status=0
           report="$(${pkgs.python3}/bin/python3 ${./benchmark.py} \
@@ -330,18 +262,20 @@ in
         };
       };
 
-      podman-flash-next = {
+      podman-main-model = {
         after = [ "nvidia-container-toolkit-cdi-generator.service" ];
         postStart = "${pkgs.systemd}/bin/systemctl start --no-block main-model-report.service";
         restartTriggers = [
           checkpoint.revision
-          drafter.revision
           image
-          overlay
           p2pScript
         ];
         serviceConfig = {
-          CacheDirectory = "main-model";
+          # The kernels compiled at the first start; without them every start takes minutes longer.
+          CacheDirectory = [
+            "main-model/cache"
+            "main-model/triton"
+          ];
           ExecStartPre = lib.mkAfter [ p2pCheck ];
           # The server needs only loopback for its clients and NCCL; a media URL cannot make it fetch elsewhere.
           IPAddressAllow = "localhost";
@@ -364,32 +298,31 @@ in
             "--served-model-name=${modelName}"
             "--host=127.0.0.1"
             "--port=${toString port}"
+            "--tokenizer-mode=mistral"
+            "--config-format=mistral"
+            "--load-format=mistral"
             "--tensor-parallel-size=2"
-            "--enable-expert-parallel"
             "--max-model-len=${toString fleet.inference.main.contextTokens}"
-            "--max-num-seqs=${toString places}"
-            "--max-num-batched-tokens=8192"
+            "--gpu-memory-utilization=0.90"
+            "--kv-cache-dtype=fp8_ds_mla"
+            "--max-num-seqs=${toString slots}"
+            "--max-num-batched-tokens=16896"
             # Ordinary requests retain priority zero; the helper alias assigns a later priority.
             "--scheduling-policy=priority"
-            "--gpu-memory-utilization=0.88"
-            "--enable-prefix-caching"
-            "--mamba-ssm-cache-dtype=float32"
-            ''--override-generation-config={"temperature":1.0,"top_p":0.95,"top_k":20,"min_p":0.0,"repetition_penalty":1.0}''
-            ''--default-chat-template-kwargs={"reasoning_effort":"medium"}''
-            "--trust-remote-code"
-            "--reasoning-parser=qwen3"
+            "--reasoning-parser=mistral"
+            "--tool-call-parser=mistral"
             "--enable-auto-tool-choice"
-            "--tool-call-parser=qwen3_coder"
-            "--block-size=1680"
-            ''--speculative-config={"method":"dflash","model":"/drafter","num_speculative_tokens":7}''
+            ''--limit-mm-per-prompt={"image":4}''
+            "--sparse-indexer-topk-backend=per_row"
+            ''--speculative-config={"method":"mtp","num_speculative_tokens":2,"draft_lm_head_quantization":"nvfp4","use_local_argmax_reduction":true}''
+            "--enable-dbo"
+            "--dbo-prefill-token-threshold=2048"
+            "--dbo-decode-token-threshold=1000000"
+            ''--override-generation-config={"temperature":1.0,"top_p":1.0,"min_p":0.005}''
             # A non-matching allow-list rejects every remote media URL while inline data URLs still work.
             "--allowed-media-domains=disabled.invalid"
           ];
           environment = {
-            A100PRO_PLE_EXACT_PIN = "1";
-            A100PRO_SM80_GEMV = "1";
-            A100PRO_SM80_HC = "1";
-            A100PRO_SM80_SE = "1";
             CUDA_DEVICE_ORDER = "PCI_BUS_ID";
             CUDA_VISIBLE_DEVICES = "0,1";
             HF_HUB_DISABLE_IMPLICIT_TOKEN = "1";
@@ -401,7 +334,12 @@ in
             TRANSFORMERS_OFFLINE = "1";
             VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS = "3600";
             VLLM_MEDIA_URL_ALLOW_REDIRECTS = "0";
+            VLLM_MISTRAL_ROUTED_MOE_OVERLAP = "1";
+            VLLM_ML5_ONLINE_MXFP8 = "self_attn\\.(wqkv_gate|o_proj)$";
             VLLM_NO_USAGE_STATS = "1";
+            VLLM_SM80_CE_ALLREDUCE = "1";
+            VLLM_SM80_CE_ALLREDUCE_INT8 = "1";
+            VLLM_SM80_LL_ALLREDUCE = "1";
           };
           extraOptions = [
             "--device=nvidia.com/gpu=all"
@@ -410,14 +348,11 @@ in
           ];
           inherit image;
           pull = "never";
-          # The card module supplies presence gating for the model through this unit name.
-          serviceName = "podman-flash-next";
           volumes = [
-            "/var/cache/main-model:/root/.cache/vllm"
-            "${drafter.path}:/drafter:ro"
+            "/var/cache/main-model/cache:/root/.cache"
+            "/var/cache/main-model/triton:/root/.triton"
             "${checkpoint.path}:/model:ro"
-          ]
-          ++ map (file: "${overlay}/${file}:${site}/${file}:ro") overlayFiles;
+          ];
         };
       };
       podman.enable = true;

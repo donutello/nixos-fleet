@@ -158,7 +158,9 @@ let
         def local_command(command, **kwargs):
             try:
                 return subprocess.run(command, check=False, **kwargs)
-            except (OSError, subprocess.TimeoutExpired) as error:
+            except subprocess.TimeoutExpired as error:
+                raise DeploymentError(f"{command[0]} did not finish within {error.timeout} s") from error
+            except OSError as error:
                 raise DeploymentError(f"cannot execute {command[0]}") from error
 
 
@@ -435,7 +437,7 @@ let
             require_remote(result, "could not stage the files and packages")
 
 
-        def package_install_command(settings, staged, simulate):
+        def package_install_command(settings, staged, option):
             packages = settings["packages"]
             for package in packages:
                 if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9+_.-]*", package) is None:
@@ -446,16 +448,14 @@ let
             arguments = [shlex.quote(package) for package in packages]
             if staged:
                 arguments.append("/tmp/router-deploy/*.apk")
-            command = "apk add"
-            if simulate:
-                command += " --simulate"
+            command = f"apk add {option}".rstrip()
             if staged:
                 command += " --allow-untrusted"
             return command + " " + " ".join(arguments)
 
 
         def preflight_packages(settings, ssh, staged):
-            command = package_install_command(settings, staged, True)
+            command = package_install_command(settings, staged, "--simulate")
             if command is None:
                 return
             # The image builder marks its own packages as incomplete and apk counts them as errors, so its status is never 0.
@@ -625,20 +625,25 @@ let
                     ]
                 )
 
-            install = package_install_command(settings, staged, False)
-            if install is not None:
-                lines.append(f"{install} >&2 || true")
-                # Its status says nothing (see the preflight), so what counts is what is there afterwards.
+            if package_install_command(settings, staged, "") is not None:
+                lines.append("complete() {")
                 for package in settings["packages"]:
                     lines.append(
-                        f"apk info --installed {shlex.quote(package)} >/dev/null || {{ echo '{package} is missing' >&2; exit 1; }}"
+                        f"  apk info --installed {shlex.quote(package)} >/dev/null || {{ echo '{package} is missing' >&2; return 1; }}"
                     )
                 for package in settings["localPackages"]:
                     name = shlex.quote(Path(package).stem[33:])
                     lines.append(
-                        f"apk list --installed 2>/dev/null | cut -d' ' -f1 | grep -Fqx {name}"
-                        f" || {{ echo {name} is missing >&2; exit 1; }}"
+                        f"  apk list --installed 2>/dev/null | cut -d' ' -f1 | grep -Fqx {name}"
+                        f" || {{ echo {name} is missing >&2; return 1; }}"
                     )
+                lines.append("}")
+                # A new router gets its internet from this very deployment, and apk would first wait minutes for every
+                # package index. So what the image has comes first, and the internet only when that isn't enough.
+                # The status of apk says nothing (see the preflight): what counts is what is there afterwards.
+                lines.append(f"{package_install_command(settings, staged, '--no-network')} >&2 || true")
+                lines.append(f"complete || {package_install_command(settings, staged, "")} >&2 || true")
+                lines.append("complete")
 
             suffix = "\n".join(
                 [

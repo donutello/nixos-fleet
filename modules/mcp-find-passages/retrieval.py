@@ -329,9 +329,10 @@ async def read_excerpt(
                         ),
                     },
                 ],
-                "max_tokens": 600,
+                # The model always thinks first; most of this is room for that.
+                "max_tokens": 2600,
+                "reasoning_effort": "low",
                 "temperature": 0,
-                "chat_template_kwargs": {"enable_thinking": False},
             },
         )
     response.raise_for_status()

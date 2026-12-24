@@ -53,7 +53,7 @@ in
   config.homelab = {
     agentServers = lib.mapAttrs (name: address: {
       address = lib.mkDefault address;
-      hostKey = lib.mkDefault (fleet.hostIdentities.${name} or null);
+      hostKey = lib.mkDefault (fleet.sshHostKeys.${name} or null);
     }) fleet.publicAddresses;
 
     mcp.look-at-servers = {

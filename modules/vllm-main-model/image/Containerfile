@@ -1,0 +1,15 @@
+# pinned: https://hub.docker.com/r/vllm/vllm-openai/tags
+# The nightly of the commit that the port's files were made from; it only runs with that one.
+FROM docker.io/vllm/vllm-openai:nightly-5443de9e975463966b139b7d0432f074b3f0cfc2
+COPY vllm /tmp/vllm-new
+# The port looks its settings up by the card's name, and these cards call themselves A100.
+RUN set -e; site=$(python3 -c 'import importlib.util as u; print(u.find_spec("vllm").submodule_search_locations[0])'); \
+    cp -r /tmp/vllm-new/. "$site/"; rm -r /tmp/vllm-new; \
+    p="$site/models/mistral/mistral_large5/nvidia/routed_moe_overlap_configs"; \
+    cp "$p/E=512,top_k=10,H=768,N=2048,device_name=NVIDIA_CMP_170HX,experts=HummingIndexedExperts.json" "$p/E=512,top_k=10,H=768,N=2048,device_name=NVIDIA_A100_80GB_PCIe,experts=HummingIndexedExperts.json"
+# The model's tokenizer needs 2.x, which the nightly predates.
+RUN uv pip install --system --break-system-packages 'mistral-common[image]==2.0.0rc1'
+# torch's headers include these two when the port's kernels compile at the first start; the nightly leaves them out.
+RUN set -e; mkdir /tmp/h; cd /tmp/h; apt-get update -qq; apt-get download -qq libcusparse-dev-13-2 libcusolver-dev-13-2; \
+    for d in *.deb; do dpkg-deb -x "$d" x; done; find x -name 'cusparse*.h' -o -name 'cusolver*.h' | xargs -I{} cp {} /usr/local/cuda/include/; \
+    cd /; rm -r /tmp/h; rm -rf /var/lib/apt/lists/*

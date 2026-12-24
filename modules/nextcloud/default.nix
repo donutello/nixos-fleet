@@ -129,6 +129,8 @@ in
           mail_smtpsecure = "ssl";
           # This is a UTC hour, so 23 opens the window at 02:00 in a fixed UTC+3 zone.
           maintenance_window_start = 23;
+          # Links in mails that background jobs send start with this.
+          "overwrite.cli.url" = "https://${cloudHost}";
           updatechecker = false;
           user_oidc = {
             auto_provision = true;

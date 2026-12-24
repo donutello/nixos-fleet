@@ -66,6 +66,41 @@ let
         import sys
 
         APPROVAL = "/run/current-system/sw/bin/approval-request"
+        # Any program may run in here, since nothing can be written and nothing reached. The Nix daemon would build
+        # for it, and the login's own service manager would start programs outside.
+        LOOK_ONLY = [
+            "${pkgs.coreutils}/bin/timeout",
+            "--kill-after=5",
+            "600",
+            "${pkgs.bubblewrap}/bin/bwrap",
+            "--unshare-user",
+            "--unshare-ipc",
+            "--unshare-uts",
+            "--unshare-net",
+            "--die-with-parent",
+            "--new-session",
+            "--ro-bind",
+            "/",
+            "/",
+            "--dev",
+            "/dev",
+            "--size",
+            "268435456",
+            "--tmpfs",
+            "/tmp",
+            "--tmpfs",
+            "/nix/var/nix/daemon-socket",
+            "--tmpfs",
+            "/run/user",
+            "--chdir",
+            "/",
+            "--setenv",
+            "PATH",
+            "/run/current-system/sw/bin",
+            "--",
+            "${pkgs.runtimeShell}",
+            "-c",
+        ]
         HARDWARE = "${hardwarePath}"
         JOURNALCTL = "${pkgs.systemd}/bin/journalctl"
         SS = "${pkgs.iproute2}/bin/ss"
@@ -84,6 +119,7 @@ let
           unit UNIT         Show one unit's status.
           ports             List listening TCP and UDP sockets.
           hardware          Show display-device, NVIDIA and disk-health state.
+          run LINE          Run a shell line that can neither write nor use the network.
           request HOST VERB [ARGUMENT ...]
                             Submit a registered command for Matrix approval.
           wait REQUEST_ID   Wait for an existing approval request's result.
@@ -114,6 +150,10 @@ let
             # Internal SFTP therefore meets the same allowlist instead of bypassing it.
             if os.path.realpath(command) == os.path.realpath(sys.argv[0]):
                 command = os.environ.get("SSH_ORIGINAL_COMMAND", "")
+
+            # The line is the shell's own to split, so it is taken as it came.
+            if command.startswith("run ") and command[4:].strip():
+                return run([*LOOK_ONLY, command[4:]])
 
             try:
                 words = shlex.split(command)
@@ -188,6 +228,27 @@ let
   hasApproval = options.homelab ? approval;
   approvalChannels = if hasApproval then config.homelab.approval.channels else { };
   approvalPeople = lib.filterAttrs (person: _: builtins.hasAttr person approvalChannels) agentPeople;
+  rootPeople = lib.filterAttrs (person: _: lib.elem person fleet.admins) approvalPeople;
+
+  # A unit of its own, because the line may restart the approval service that started it, as a switch does.
+  runAsRoot = pkgs.writeShellApplication {
+    name = "agent-run-as-root";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.systemd
+    ];
+    text = ''
+      unit="approved-$(date +%s)-$$.service"
+      status=0
+      systemd-run --quiet --wait --collect --expand-environment=no --service-type=exec --unit="$unit" \
+        --property=LogRateLimitIntervalSec=0 --setenv=HOME=/root \
+        --setenv=PATH=/run/wrappers/bin:/run/current-system/sw/bin \
+        -- ${pkgs.runtimeShell} -c "$1" || status=$?
+      journalctl --sync
+      journalctl --quiet --no-pager --output=cat "_SYSTEMD_UNIT=$unit"
+      exit "$status"
+    '';
+  };
 in
 {
   config = lib.mkIf (agentNames != [ ]) (
@@ -238,13 +299,33 @@ in
         ) agentPeople;
       }
       (lib.optionalAttrs hasApproval {
-        homelab.approval.requesters = lib.mapAttrs' (
-          person: _:
-          lib.nameValuePair "${person}-agents" {
-            box = null;
-            channel = person;
-          }
-        ) approvalPeople;
+        homelab.approval = {
+          commands = lib.mapAttrs' (
+            person: _:
+            lib.nameValuePair "${config.networking.hostName}/run-as-root-${person}" {
+              arguments = [
+                {
+                  name = "line";
+                  # The approver decides by what they see, so characters that hide or reorder text are refused.
+                  pattern = ''[^\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]+'';
+                }
+              ];
+              argv = [
+                "${runAsRoot}/bin/agent-run-as-root"
+                "{line}"
+              ];
+              channel = person;
+              description = "Run this shell line as root on ${config.networking.hostName}";
+            }
+          ) rootPeople;
+          requesters = lib.mapAttrs' (
+            person: _:
+            lib.nameValuePair "${person}-agents" {
+              box = null;
+              channel = person;
+            }
+          ) approvalPeople;
+        };
       })
     ]
   );

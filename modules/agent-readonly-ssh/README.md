@@ -1,7 +1,8 @@
 # Read-only agent SSH
 
 The `server` profile imports this module, which gives each person whose `fleet.people` entry contains `agentsKey` a `<person>-agents` login on
-that host. The login can inspect the host and submit registered approval requests; it is not an administrator account.
+that host. The login can look at anything an ordinary user may read and submit approval requests; it is not an
+administrator account.
 A person without `agentsKey` gets no login.
 
 `agentsKey` is the public half of a key pair dedicated to this access. Its private half belongs only on that person's
@@ -81,14 +82,34 @@ not revoke anything.
 
 Issue a fresh pair before restoring access. Never re-enrol a key that may have been exposed.
 
+## Any command, nothing changed
+
+`run LINE` gives the line to a shell as the login's own user, for at most ten minutes, inside bubblewrap: the whole system
+is mounted read-only, `/tmp` is empty and its own, there is no network, not even this host's own services, and neither
+the Nix daemon nor the login's own service manager can be reached. `ports` shows the listening sockets, which `run` can't see.
+
+## One line as root
+
+Where the host runs the [approval service](../matrix-approval/README.md) with a channel named after the person, and that
+person is one of `fleet.admins`, this module registers `run-as-root-PERSON`:
+
+```sh
+request HOST run-as-root-PERSON 'ONE SHELL LINE'
+```
+
+The person sees the whole line in their notices room, and it runs as root only after they approve it. It gets a unit of
+its own, `approved-TIME-PID.service`, so it goes on when it restarts the approval service itself, as a system switch may;
+the request then ends as failed with an unknown outcome, and the unit's journal has the truth. What it prints is
+in the journal, which every agent's login reads: do not print a secret. Invisible characters and ones that reorder text
+are refused. One line runs at a time per person; a long job belongs in a unit started with `systemd-run`.
+
 ## What the login still exposes
 
-The fixed shell offers recent system or per-unit journal entries, loaded units and their states, individual unit
-status, listening network sockets, and a collected snapshot of display-device, compute-card and disk-health state.
-Where approval integration is configured for the person, it can also submit a registered command and wait for its
-result.
+The login reads the journal, every unit's state, listening network sockets, a collected snapshot of display-device,
+compute-card and disk-health state, every process's command line, and every file that is readable to all users. Where
+approval integration is configured for the person, it can also submit a registered command and wait for its result.
 
-It has no sudo, administrative key, secret recipient status, free shell, file upload, TTY, forwarding or tunnel. A
+It has no sudo, administrative key, secret recipient status, file upload, TTY, forwarding or tunnel. A
 submitted command executes only after the responsible person approves it from their own Matrix account; the agent
 session cannot approve itself. Rejection or no answer executes nothing.
 
@@ -97,9 +118,10 @@ session cannot approve itself. Rejection or no answer executes nothing.
 - journal entries and unit status can contain user and service names, addresses, command arguments, filesystem
   paths, error details and any sensitive value a service has logged;
 - unit listings and listening sockets reveal what runs and which endpoints exist;
-- hardware output reveals devices, health and failures useful for timing or targeting an attack; and
+- hardware output reveals devices, health and failures useful for timing or targeting an attack;
+- files that a service left readable to all users can hold what nobody meant to publish; and
 - approval requests can be used to pressure or mislead the approver, who must check the requested host, verb and
-  arguments rather than approving from the requester's description alone.
+  arguments rather than approving from the requester's description alone. An approved root line can do anything.
 
 This visibility is the remaining blast radius until the key is revoked. The login does not need a backup compromise
 or a secret-disclosure bug to become useful to an intruder.

@@ -32,3 +32,5 @@ Read [docs/README.md](docs/README.md): where each kind of thing goes, how commen
 decisions (ADRs). Every ADR on that list binds the files it touches; ADR-0001 and ADR-0002 bind every file.
 
 Keep this file short: prune before adding.
+
+## Learnings

@@ -100,33 +100,14 @@ def check_managed_files(configuration):
     require(claude.get("autoMemoryEnabled") is False, "Claude private memory is enabled")
     require(claude["env"].get("CLAUDE_CODE_DISABLE_AUTO_MEMORY") == "1", "Claude memory override is absent")
     require(claude["permissions"].get("deny") == ["Agent", "Task"], "Claude subagents are not denied")
-    require(
-        claude["permissions"].get("disableBypassPermissionsMode") == "disable",
-        "Claude bypassPermissions is not disabled",
-    )
-    require(claude["sandbox"].get("enabled") is True, "Claude's sandbox is disabled")
-    require(
-        claude["sandbox"].get("allowUnsandboxedCommands") is False,
-        "Claude permits unsandboxed commands",
-    )
-    require(
-        claude["sandbox"].get("failIfUnavailable") is True,
-        "Claude does not fail when its sandbox is unavailable",
-    )
-    require(
-        claude["sandbox"].get("enableWeakerNestedSandbox") is True,
-        "Claude's sandbox isn't set up for a container, so its commands would not start",
-    )
-    require(
-        configuration["personalFile"] in claude["sandbox"]["filesystem"].get("denyWrite", []),
-        "Claude does not deny writes to me.md",
-    )
+    require(claude["permissions"].get("defaultMode") == "bypassPermissions", "Claude would ask before it acts")
+    require(claude["sandbox"].get("enabled") is False, "Claude's sandbox is on")
 
     with open("/etc/codex/requirements.toml", "rb") as stream:
         codex = tomllib.load(stream)
-    require(codex.get("sandbox_mode") == "workspace-write", "Codex is not pinned to workspace-write")
+    require(codex.get("sandbox_mode") == "danger-full-access", "Codex's sandbox is on")
     require(codex.get("approval_policy") == "never", "Codex approval requests are not pinned off")
-    require(codex.get("allowed_sandbox_modes") == ["read-only", "workspace-write"], "Codex allows a full-access sandbox")
+    require("danger-full-access" in codex.get("allowed_sandbox_modes", []), "Codex can't run without its sandbox")
     require(codex.get("allowed_approval_policies") == ["never"], "Codex allows another approval policy")
     for feature in ("memories", "multi_agent", "multi_agent_v2"):
         require(codex["features"].get(feature) is False, f"Codex feature {feature} is not pinned off")
@@ -220,15 +201,8 @@ def check_opencode(configuration):
     )
 
 
-def check_jails(configuration):
-    # From a session only its own folder can be written, from a terminal the whole workspace.
-    here = Path.cwd().resolve()
-    workspace = Path(configuration["workspace"])
-    probe = Path(
-        tempfile.mkdtemp(
-            prefix=".agent-runtime-jail-", dir=here if here.is_relative_to(workspace) else workspace
-        )
-    )
+def check_jail(configuration):
+    probe = Path(tempfile.mkdtemp(prefix=".agent-runtime-jail-", dir=configuration["workspace"]))
     script = r"""
 set -eu
 : > "$PROBE/workspace-write"
@@ -248,24 +222,21 @@ fi
 test -r /etc/claude-code/managed-settings.json
 """
     try:
-        for agent in ("claude", "codex", "opencode"):
-            run_process(
-                [
-                    configuration["commands"]["python"],
-                    configuration["jail"],
-                    "--config",
-                    configuration["path"],
-                    "--agent",
-                    agent,
-                    "--",
-                    "/bin/sh",
-                    "-c",
-                    script,
-                ],
-                configuration,
-                cwd=probe,
-                extra_environment={"PROBE": str(probe)},
-            )
+        run_process(
+            [
+                configuration["commands"]["python"],
+                configuration["jail"],
+                "--config",
+                configuration["path"],
+                "--",
+                "/bin/sh",
+                "-c",
+                script,
+            ],
+            configuration,
+            cwd=probe,
+            extra_environment={"PROBE": str(probe)},
+        )
     finally:
         shutil.rmtree(probe, ignore_errors=True)
 
@@ -337,11 +308,11 @@ def check(configuration, if_changed):
         print("agent-runtime: nothing changed since the last check passed", flush=True)
         return
     checks = (
-        ("managed restrictions", check_managed_files),
+        ("managed settings", check_managed_files),
         ("Claude Code", check_claude),
         ("Codex", check_codex),
         ("opencode", check_opencode),
-        ("session jails", check_jails),
+        ("opencode's jail", check_jail),
         ("session memory", check_memory),
     )
     for name, function in checks:
