@@ -1,7 +1,6 @@
 {
   config,
   fleet,
-  lib,
   secrets,
   ...
 }:

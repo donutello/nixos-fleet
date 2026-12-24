@@ -7,7 +7,8 @@
 let
   # Python looks for a program's neighbours beside its real file, and in /etc each file is a link to another place.
   programs = pkgs.runCommand "agentq-programs" { } ''
-    install -Dm 0644 -t "$out" ${../agentq}/*.py ${./delegate.py}
+    install -Dm 0644 -t "$out" ${../agentq}/*.py
+    install -m 0644 ${./delegate.py} "$out/delegate.py"
   '';
 
   delegateCommand = pkgs.writeShellApplication {
