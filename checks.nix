@@ -235,11 +235,13 @@ let
     ) collidingServices;
 
   # Most servers are registered inside the boxes, which are containers of their host.
+  # A container that boots a host of the fleet has no configuration of its own and is read as that host.
   mcpEntries = lib.mergeAttrsList (
     lib.concatMap (
       host:
       map (config: config.homelab.mcp or { }) (
-        [ host.config ] ++ map (container: container.config) (lib.attrValues host.config.containers)
+        [ host.config ]
+        ++ map (container: container.config) (lib.attrValues (removeAttrs host.config.containers hostNames))
       )
     ) (lib.attrValues hosts)
   );

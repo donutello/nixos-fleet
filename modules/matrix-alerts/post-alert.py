@@ -491,7 +491,7 @@ def check_nvidia_cards(alerter, cards):
         )
 
 
-def check_i915_card(alerter, name, card):
+def check_hwmon_card(alerter, name, card):
     device = pci_sysfs_path(card["pciAddress"])
     sensors = sorted(device.glob("hwmon/hwmon*/temp1_input"))
     if not device.exists():
@@ -537,8 +537,8 @@ def check_cards(alerter, cards):
     if nvidia:
         check_nvidia_cards(alerter, nvidia)
     for name, card in active.items():
-        if card["driver"] == "i915":
-            check_i915_card(alerter, name, card)
+        if card["driver"] != "nvidia":
+            check_hwmon_card(alerter, name, card)
 
 
 def uno_rpm(channel):

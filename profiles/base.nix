@@ -115,6 +115,9 @@ in
 
     security.sudo.wheelNeedsPassword = true;
 
+    # A download that stalls is given up and tried again; without this one frozen connection holds a build for ever.
+    systemd.services.nix-daemon.environment.NIX_CURL_FLAGS = "--speed-limit 1024 --speed-time 60";
+
     services = {
       openssh = {
         enable = true;

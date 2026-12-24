@@ -24,6 +24,7 @@ let
         driver = lib.mkOption {
           default = "nvidia";
           type = lib.types.enum [
+            "amdgpu"
             "i915"
             "nvidia"
           ];
@@ -76,7 +77,10 @@ let
   helperCards = activeFor "helper";
   nvidiaCards = lib.filter (card: card.driver == "nvidia") activeCardList;
   hasNvidia = nvidiaCards != [ ];
-  hasI915 = lib.any (card: card.driver == "i915") activeCardList;
+  # The NVIDIA module comes with its package; the others are the kernel's own.
+  kernelDrivers = lib.unique (
+    map (card: card.driver) (lib.filter (card: card.driver != "nvidia") activeCardList)
+  );
 
   withControlDevices =
     card:
@@ -174,7 +178,7 @@ in
         options gpu_unlock targets=all
       '';
       extraModulePackages = unlockPackages;
-      kernelModules = lib.optional hasI915 "i915";
+      kernelModules = kernelDrivers;
       # The helper card's memory sensor is read through BAR0, which strict /dev/mem refuses after the driver claims it.
       kernelParams = lib.optional (helperCards != [ ]) "iomem=relaxed";
     };

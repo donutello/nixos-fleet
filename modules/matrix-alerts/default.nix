@@ -38,6 +38,7 @@ let
       };
       driver = lib.mkOption {
         type = lib.types.enum [
+          "amdgpu"
           "i915"
           "nvidia"
         ];

@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }:
 
@@ -196,6 +197,21 @@ in
 
         # An absent device makes a manual start a clean skip instead of a failed nspawn restart loop.
         unitConfig.ConditionPathExists = boundPaths;
+      };
+
+      # The host's text console hears the desktop's keyboard too: Ctrl+Alt+Del there restarts the server, and a password
+      # typed inside would land in the host's login prompt. A unit of its own, since the container's may open no console.
+      "console-keyboard-off" = {
+        before = [ "container@${containerName}.service" ];
+        description = "Keep the server's text console deaf while the desktop runs";
+        requiredBy = [ "container@${containerName}.service" ];
+        serviceConfig = {
+          ExecStart = "${pkgs.kbd}/bin/kbd_mode --disable --force --console=/dev/tty0";
+          ExecStop = "${pkgs.kbd}/bin/kbd_mode --unicode --force --console=/dev/tty0";
+          RemainAfterExit = true;
+          Type = "oneshot";
+        };
+        unitConfig.StopWhenUnneeded = true;
       };
     };
   };
