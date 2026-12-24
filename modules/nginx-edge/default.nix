@@ -250,6 +250,9 @@ in
         credentialFiles.DESEC_TOKEN_FILE = config.age.secrets.certificate-dns.path;
         dnsProvider = "desec";
         domain = agentSitesWildcard;
+        # A home router that sends the provider's names through its proxy answers for the provider's servers from a cache,
+        # so asking them whether the record is there fails. Let's Encrypt asks from outside; the wait lets it get there.
+        extraLegoFlags = [ "--dns.propagation.wait=120s" ];
         group = config.services.nginx.group;
         reloadServices = [ "nginx.service" ];
       };
