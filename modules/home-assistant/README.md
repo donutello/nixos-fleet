@@ -16,8 +16,9 @@ electricity.
 
 Each instance is a public OAuth2 client of the fleet's Kanidm, named `home-assistant-<host>`. Its
 `home-assistant-<host>-users` group grants an ordinary Home Assistant account, and its
-`home-assistant-<host>-admins` group grants administrator rights. An administrator does not also need to be in the
-users group. Create people and assign these groups by hand in Kanidm; Home Assistant has no sign-up.
+`home-assistant-<host>-admins` group grants administrator rights. An administrator belongs to both, since only the
+users group lets a person sign in. Create people and assign these groups by hand in Kanidm; Home Assistant has no
+sign-up.
 
 ### On the web
 
@@ -164,15 +165,13 @@ SNMP is configured on the printer itself. Its community is a credential, not a p
 
 1. Sign in to the printer's web management as its administrator.
 2. In its SNMP management settings, enable the community-based protocol version used by the declared sensor.
-3. Generate an independent random community name and configure it as read-only. Replace or disable the `public`
-   community; never use `public` as the new value and do not grant write access.
-4. Apply the printer's settings.
-5. On the Home Assistant host, add the community to `/var/lib/hass/secrets.yaml`. Its key must be exactly the
-   identifier referenced by the host's `homelab.home.snmpSensors` entry, whose `community` value has the form
-   `!secret identifier`. Its value must be the new community. Keep the file owned by `hass:hass` and readable only
-   by that user.
-6. Run Home Assistant's configuration check, restart `home-assistant.service`, and confirm that the declared sensor
-   reads the printer without authentication errors.
+3. Read the community from `/var/lib/hass/secrets.yaml` on the Home Assistant host. Its key is the identifier
+   referenced by the host's `homelab.home.snmpSensors` entry, whose `community` value has the form
+   `!secret identifier`. The service makes a random value for a key that is missing, so that it can start.
+4. Configure that value on the printer as a read-only community. Replace or disable the `public` community; never
+   use `public` as the new value and do not grant write access.
+5. Apply the printer's settings.
+6. Confirm that the declared sensor reads the printer without authentication errors.
 
 Only the secret identifier enters the generated YAML; the community itself remains outside the Nix store and the
 repository. A sensor's OID, address, port and error behaviour are declared by its host.

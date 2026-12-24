@@ -137,7 +137,8 @@ def peer_uid(connection):
     credentials = connection.getsockopt(
         socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")
     )
-    return struct.unpack("3i", credentials)[0]
+    _pid, uid, _gid = struct.unpack("3i", credentials)
+    return uid
 
 
 def receive_request(connection):

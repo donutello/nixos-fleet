@@ -192,6 +192,14 @@ let
     platform = "snmp";
   }) cfg.snmpSensors;
 
+  communitySecrets = lib.unique (
+    map (lib.removePrefix "!secret ") (
+      builtins.filter (lib.hasPrefix "!secret ") (
+        lib.mapAttrsToList (_: sensor: sensor.community) cfg.snmpSensors
+      )
+    )
+  );
+
   printerAlertCommands = lib.foldl' (commands: item: commands // item) { } (
     lib.mapAttrsToList (name: alert: {
       "printer_alert_${name}" =
@@ -399,6 +407,16 @@ in
       ];
     };
 
-    systemd.services.home-assistant.path = [ pkgs.openssh ];
+    systemd.services.home-assistant = {
+      path = [ pkgs.openssh ];
+      # One name missing from secrets.yaml makes Home Assistant start in recovery mode: no automations and no Kanidm.
+      preStart = lib.concatMapStrings (name: ''
+        secretsFile=${config.services.home-assistant.configDir}/secrets.yaml
+        if ! grep -qs ${lib.escapeShellArg "^${name}:"} "$secretsFile"; then
+          (umask 077; printf '\n%s: "%s"\n' ${lib.escapeShellArg name} "$(${pkgs.openssl}/bin/openssl rand -hex 12)" >> "$secretsFile")
+          echo "secrets.yaml had no ${name}: a random value was made, and its device needs the same one"
+        fi
+      '') communitySecrets;
+    };
   };
 }

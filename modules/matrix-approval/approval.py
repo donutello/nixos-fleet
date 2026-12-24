@@ -28,6 +28,14 @@ MAX_PROPOSAL_BYTES = 60_000
 RETRY_SECONDS = 5.0
 
 
+def peer_uid(connection):
+    credentials = connection.getsockopt(
+        socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")
+    )
+    _pid, uid, _gid = struct.unpack("3i", credentials)
+    return uid
+
+
 class ApprovalError(Exception):
     pass
 
@@ -567,11 +575,7 @@ class ApprovalService:
 
     async def handle_client(self, reader, writer):
         try:
-            peer_socket = writer.get_extra_info("socket")
-            credentials = peer_socket.getsockopt(
-                socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")
-            )
-            uid = struct.unpack("3i", credentials)[0]
+            uid = peer_uid(writer.get_extra_info("socket"))
             data = await reader.read(REQUEST_LIMIT + 1)
             if len(data) > REQUEST_LIMIT:
                 raise ApprovalError("request is too large")
