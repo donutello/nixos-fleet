@@ -209,10 +209,14 @@ in
           DISABLE_ADMIN_UI = "True";
           LITELLM_LOCAL_MODEL_COST_MAP = "true";
           LITELLM_TELEMETRY_DISABLED = "true";
+          # Claude's message format reaches a model as a chat: not every model server reads the Responses format LiteLLM would send.
+          LITELLM_USE_CHAT_COMPLETIONS_URL_FOR_ANTHROPIC_MESSAGES = "true";
           # A caller's media URL must not turn into a server-side fetch; inline media still passes through.
           MAX_IMAGE_URL_DOWNLOAD_SIZE_MB = "0";
           NO_DOCS = "True";
           NO_OPENAPI = "True";
+          # Not a secret: a local model asks for no key, but LiteLLM's client refuses to call one without.
+          OPENAI_API_KEY = "unused";
         };
         # Bearer authentication belongs to nginx; the upstream is reachable only from this host.
         host = "127.0.0.1";
