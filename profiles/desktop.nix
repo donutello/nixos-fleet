@@ -35,7 +35,11 @@ in
 
   # A reportless bare-metal machine can still have a radio, while a container uses its host's.
   # Without an adapter BlueZ remains D-Bus-activated and unused.
-  hardware.bluetooth.enable = physicalMachine && (hardwareReport == { } || bluetoothDetected);
+  hardware = {
+    bluetooth.enable = physicalMachine && (hardwareReport == { } || bluetoothDetected);
+    # The hardware report would start a second DHCP client on every card NetworkManager already runs.
+    facter.detected.dhcp.enable = false;
+  };
 
   networking.networkmanager = {
     # Containers receive networking from their host; bare-metal desktops also need Wi-Fi management.
