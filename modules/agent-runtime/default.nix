@@ -145,6 +145,14 @@ let
                 CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL = "1";
                 DISABLE_UPDATES = "1";
               };
+              # nixpkgs' wrapper forces plugin updates on again. One would replace the packaged claude-mem with a bare checkout.
+              extraKnownMarketplaces.thedotmack = {
+                autoUpdate = false;
+                source = {
+                  repo = "thedotmack/claude-mem";
+                  source = "github";
+                };
+              };
               permissions = {
                 # An allow rule must name its server; nothing here waits for a person who may be away.
                 allow = [

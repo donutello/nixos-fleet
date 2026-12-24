@@ -138,7 +138,8 @@ let
               raise SystemExit("agent-memory settings check failed: " + "; ".join(failures))
           PY
 
-          claude-mem doctor
+          # The doctor judges the first claude-mem on the path as the hooks' launcher, and the packaged command isn't it.
+          PATH="$HOME/.local/bin:$PATH" ${lib.getExe memoryPackage} doctor
           claude-mem search "session memory acceptance"
 
           python3 - ${tokenPath} <<'PY'

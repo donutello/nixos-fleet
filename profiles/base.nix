@@ -3,6 +3,7 @@
   fleet,
   inputs,
   lib,
+  pkgs,
   secrets,
   ...
 }:
@@ -66,8 +67,17 @@ in
       resolvconf.extraConfig = ''
         interface_order='lo lo[0-9]* *.dhcp'
       '';
-      # An IPv6 link address arrives first and reaches nothing; downloads at boot started on it and failed.
-      dhcpcd.wait = "ipv4";
+      dhcpcd = {
+        # When a renewal changes only the address's mask, the kernel drops the default route and dhcpcd doesn't put it back.
+        runHook = ''
+          if [ -n "''${new_routers:-}" ] && [ -n "''${old_subnet_mask:-}" ] && [ "$old_subnet_mask" != "$new_subnet_mask" ]; then
+            ${pkgs.iproute2}/bin/ip route replace default via "''${new_routers%% *}" dev "$interface" \
+              proto dhcp src "$new_ip_address" metric "$ifmetric"
+          fi
+        '';
+        # An IPv6 link address arrives first and reaches nothing; downloads at boot started on it and failed.
+        wait = "ipv4";
+      };
       nftables.enable = true;
       inherit timeServers;
     };
