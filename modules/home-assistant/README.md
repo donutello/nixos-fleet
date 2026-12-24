@@ -6,7 +6,7 @@ configuration supplies the service, packaged integrations, declared switches and
 not reproduce UI-managed state.
 
 A host declares its own controls through `homelab.home.commandSwitches`, `homelab.home.unitSwitches`,
-`homelab.home.restartUnits`, `homelab.home.snmpSensors` and `homelab.home.printerAlerts`. Device addresses and other
+`homelab.home.restartUnits` and `homelab.home.printerAlerts`. Device addresses and other
 fleet values come from the fleet's records or host configuration, never from this base module.
 
 Use only local integrations. Do not add Google's text-to-speech integration or utility meters for water or
@@ -97,8 +97,7 @@ Home Assistant runs as `hass:hass`, with its configuration directory at `/var/li
 
 At each service start, the NixOS module replaces the managed `configuration.yaml` link and its managed
 custom-component links. It leaves `.storage` and `secrets.yaml` untouched. Do not edit generated files or store
-credentials in them. UI-managed state belongs in `/var/lib/hass/.storage`; a non-public SNMP community belongs in
-`/var/lib/hass/secrets.yaml`.
+credentials in them. UI-managed state belongs in `/var/lib/hass/.storage`.
 
 Before restarting after a YAML or secrets change, use **Settings > Tools > YAML > Check configuration**. Then restart
 and inspect the service:
@@ -159,26 +158,14 @@ The Zigbee network data and its key are part of Home Assistant's backed-up state
 required outside that backup. After a restore, reconfigure ZHA to the same socket URL if requested. Do not form a new
 Zigbee network or re-pair every device merely because the coordinator needs to be reconfigured.
 
-### A laser printer over SNMP
+### An office printer
 
-SNMP is configured on the printer itself. Its community is a credential, not a public configuration value.
+A network printer reports its toner and state over IPP, the protocol it is printed to with. That needs no password and
+nothing set on the printer.
 
-1. Sign in to the printer's web management as its administrator.
-2. In its SNMP management settings, enable the community-based protocol version used by the declared sensor.
-3. Read the community from `/var/lib/hass/secrets.yaml` on the Home Assistant host. Its key is the identifier
-   referenced by the host's `homelab.home.snmpSensors` entry, whose `community` value has the form
-   `!secret identifier`. The service makes a random value for a key that is missing, so that it can start.
-4. Configure that value on the printer as a read-only community. Replace or disable the `public` community; never
-   use `public` as the new value and do not grant write access.
-5. Apply the printer's settings.
-6. Confirm that the declared sensor reads the printer without authentication errors.
-
-Only the secret identifier enters the generated YAML; the community itself remains outside the Nix store and the
-repository. A sensor's OID, address, port and error behaviour are declared by its host.
-
-To rotate the community, generate a replacement, change the printer's read-only community, update the same
-`secrets.yaml` entry, validate and restart Home Assistant, and verify the sensor again. Remove or disable the old
-community on the printer. Do not write either value into the repository or a shell command that is retained in logs.
+1. Open **Settings > Devices & services > Add integration** and choose **Internet Printing Protocol (IPP)**.
+2. Enter the printer's address, port 631 and the path `/ipp/print`, without TLS unless the printer demands it.
+3. Confirm that its toner level and state appear.
 
 An automation may alert only when toner is exhausted; a low-toner informational state is not, by itself, a reason to
 post an alert.
@@ -340,7 +327,7 @@ Use [the common restore procedure](../restic-backup/README.md) with `/var/lib/ha
    - dashboards, automations and recorder history are present;
    - analytics remain disabled;
    - ZHA reconnects to its recorded socket URL without re-forming its network;
-   - Moonraker and every declared SNMP sensor read their devices;
+   - Moonraker and IPP read their printers;
    - each guest Wi-Fi switch reports its router's actual state, and its on/off actions work;
    - local and remote devbox controls perform only their declared restart actions;
    - every machine switch starts, stops and reads only its declared unit;

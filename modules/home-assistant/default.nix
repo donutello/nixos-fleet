@@ -71,57 +71,6 @@ let
     }
   );
 
-  snmpSensorType = lib.types.submodule (
-    { name, ... }:
-    {
-      options = {
-        acceptErrors = lib.mkOption {
-          default = false;
-          type = lib.types.bool;
-          description = "Whether the sensor remains available while its device is unreachable.";
-        };
-        baseOid = lib.mkOption {
-          type = lib.types.str;
-          description = "The OID whose value the sensor reads.";
-        };
-        community = lib.mkOption {
-          type = lib.types.str;
-          description = ''
-            SNMP community, or a `!secret ...` reference. Non-public communities belong in Home Assistant's
-            stateful secrets.yaml rather than in the public configuration.
-          '';
-        };
-        defaultValue = lib.mkOption {
-          default = null;
-          type = lib.types.nullOr lib.types.str;
-          description = "Optional value used instead of unknown when acceptErrors is enabled.";
-        };
-        host = lib.mkOption {
-          type = lib.types.str;
-          description = "Address of the SNMP device.";
-        };
-        name = lib.mkOption {
-          default = name;
-          type = lib.types.str;
-          description = "The sensor's display name.";
-        };
-        port = lib.mkOption {
-          default = 161;
-          type = lib.types.port;
-          description = "UDP port on which the device answers SNMP requests.";
-        };
-        version = lib.mkOption {
-          default = "1";
-          type = lib.types.enum [
-            "1"
-            "2c"
-          ];
-          description = "Community-based SNMP protocol version.";
-        };
-      };
-    }
-  );
-
   unitSwitchType = lib.types.submodule (
     { name, ... }:
     {
@@ -177,28 +126,6 @@ let
         unique_id = "home-${hostName}-unit-${name}";
       };
     }) cfg.unitSwitches;
-
-  snmpSensors = lib.mapAttrsToList (_: sensor: {
-    accept_errors = sensor.acceptErrors;
-    baseoid = sensor.baseOid;
-    inherit (sensor) community;
-    default_value = sensor.defaultValue;
-    inherit (sensor)
-      host
-      name
-      port
-      version
-      ;
-    platform = "snmp";
-  }) cfg.snmpSensors;
-
-  communitySecrets = lib.unique (
-    map (lib.removePrefix "!secret ") (
-      builtins.filter (lib.hasPrefix "!secret ") (
-        lib.mapAttrsToList (_: sensor: sensor.community) cfg.snmpSensors
-      )
-    )
-  );
 
   httpSettings = pkgs.writeText "home-assistant-http.json" (
     builtins.toJSON (
@@ -270,7 +197,6 @@ let
     };
   }
   // lib.optionalAttrs (commandLineSwitches != [ ]) { command_line = commandLineSwitches; }
-  // lib.optionalAttrs (snmpSensors != [ ]) { sensor = snmpSensors; }
   // lib.optionalAttrs (printerAlertCommands != { }) { shell_command = printerAlertCommands; };
 in
 {
@@ -306,11 +232,6 @@ in
         Exact systemd units that separately declared command switches may restart. Keeping these separate from
         unitSwitches does not widen the start-and-stop authority of ordinary machine switches.
       '';
-    };
-    snmpSensors = lib.mkOption {
-      default = { };
-      type = lib.types.attrsOf snmpSensorType;
-      description = "Local printer and device sensors read over community-based SNMP.";
     };
     unitSwitches = lib.mkOption {
       default = { };
@@ -427,40 +348,31 @@ in
         pkgs.home-assistant-custom-components.auth_oidc
         pkgs.home-assistant-custom-components.moonraker
       ];
-      # ZHA is configured through the UI, so its dependencies cannot be discovered from the managed YAML.
+      # IPP and ZHA are configured through the UI, so their dependencies cannot be discovered from the managed YAML.
       extraComponents = [
         "command_line"
         "default_config"
+        "ipp"
         "shell_command"
-        "snmp"
         "zha"
       ];
     };
 
     systemd.services.home-assistant = {
       path = [ pkgs.openssh ];
-      # One name missing from secrets.yaml makes Home Assistant start in recovery mode: no automations and no Kanidm.
-      preStart =
-        lib.concatMapStrings (name: ''
-          secretsFile=${config.services.home-assistant.configDir}/secrets.yaml
-          if ! grep -qs ${lib.escapeShellArg "^${name}:"} "$secretsFile"; then
-            (umask 077; printf '\n%s: "%s"\n' ${lib.escapeShellArg name} "$(${pkgs.openssl}/bin/openssl rand -hex 12)" >> "$secretsFile")
-            echo "secrets.yaml had no ${name}: a random value was made, and its device needs the same one"
-          fi
-        '') communitySecrets
-        # Home Assistant reads `http` from its own storage: it copies the YAML there once, as a trial that it drops after
-        # five minutes unless somebody confirms it in the browser, and ignores the YAML from then on.
-        + ''
-          httpStore=${config.services.home-assistant.configDir}/.storage/http
-          mkdir -p "$(dirname "$httpStore")"
-          [ -s "$httpStore" ] || cp --no-preserve=mode ${freshHttpStore} "$httpStore"
-          ${lib.getExe pkgs.jq} --slurpfile declared ${httpSettings} '
-            .data.stable += $declared[0] + {created_at: (now | todate), error: null, error_message: null}
-            | .data.pending = null
-            | .data.yaml_migration_done = true
-          ' "$httpStore" > "$httpStore.new"
-          mv "$httpStore.new" "$httpStore"
-        '';
+      # Home Assistant reads `http` from its own storage: it copies the YAML there once, as a trial that it drops after
+      # five minutes unless somebody confirms it in the browser, and ignores the YAML from then on.
+      preStart = ''
+        httpStore=${config.services.home-assistant.configDir}/.storage/http
+        mkdir -p "$(dirname "$httpStore")"
+        [ -s "$httpStore" ] || cp --no-preserve=mode ${freshHttpStore} "$httpStore"
+        ${lib.getExe pkgs.jq} --slurpfile declared ${httpSettings} '
+          .data.stable += $declared[0] + {created_at: (now | todate), error: null, error_message: null}
+          | .data.pending = null
+          | .data.yaml_migration_done = true
+        ' "$httpStore" > "$httpStore.new"
+        mv "$httpStore.new" "$httpStore"
+      '';
     };
   };
 }

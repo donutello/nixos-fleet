@@ -855,6 +855,9 @@ in
             };
             iotBridge = {
               _type = "device";
+              # Its Wi-Fi may be its only member. When that restarts, as the guest switch makes it do, an empty bridge
+              # would go down and netifd would not bring the network back.
+              bridge_empty = true;
               name = "br-iot";
               type = "bridge";
             }
