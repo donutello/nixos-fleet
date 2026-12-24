@@ -59,7 +59,9 @@ in
 
     boot.initrd = {
       secrets = lib.mkIf (cfg.rootSealFile != null) {
-        "${sealPath}" = cfg.rootSealFile;
+        # Interpolated, the seal is a store path of its own and travels with a system built on another machine; the bare
+        # path only names the configuration's source, which doesn't.
+        "${sealPath}" = "${cfg.rootSealFile}";
       };
 
       systemd = {
