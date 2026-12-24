@@ -97,6 +97,7 @@ let
           config.hardware.nvidia.package.bin
           pkgs.curl
           pkgs.gnutar
+          pkgs.tmux
         ];
       };
 
