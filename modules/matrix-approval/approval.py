@@ -19,14 +19,8 @@ import urllib.parse
 import urllib.request
 import uuid
 
-DECISIONS = {
-    "approve": "approve",
-    "approved": "approve",
-    "yes": "approve",
-    "reject": "reject",
-    "rejected": "reject",
-    "no": "reject",
-}
+# The bot puts these under each proposal, so that one click decides it.
+REACTIONS = {"\u2705": "approve", "\u274c": "reject"}
 FINAL_STATES = {"failed", "rejected", "succeeded"}
 HTTP_TIMEOUT = 15.0
 OUTPUT_LIMIT = 64 * 1024
@@ -49,7 +43,9 @@ class ApprovalError(Exception):
 
 
 class MatrixError(Exception):
-    pass
+    def __init__(self, message, code=None):
+        super().__init__(message)
+        self.code = code
 
 
 class Store:
@@ -121,12 +117,16 @@ class MatrixClient:
                 payload = response.read()
         except urllib.error.HTTPError as error:
             detail = error.read(2048).decode("utf-8", errors="replace")
+            code = None
             try:
                 problem = json.loads(detail)
                 detail = problem.get("error", detail)
+                code = problem.get("errcode")
             except ValueError:
                 pass
-            raise MatrixError(f"Matrix returned HTTP {error.code}: {detail}") from error
+            raise MatrixError(
+                f"Matrix returned HTTP {error.code}: {detail}", code
+            ) from error
         except (OSError, urllib.error.URLError) as error:
             raise MatrixError(f"Matrix request failed: {error}") from error
         try:
@@ -147,14 +147,10 @@ class MatrixClient:
         quoted = urllib.parse.quote(room, safe="")
         return await self.request("POST", f"/join/{quoted}", {})
 
-    async def send(self, room_id, transaction, message):
+    async def send(self, room_id, transaction, content, kind="m.room.message"):
         room = urllib.parse.quote(room_id, safe="")
         txn = urllib.parse.quote(transaction, safe="")
-        return await self.request(
-            "PUT",
-            f"/rooms/{room}/send/m.room.message/{txn}",
-            {"body": message, "msgtype": "m.text"},
-        )
+        return await self.request("PUT", f"/rooms/{room}/send/{kind}/{txn}", content)
 
     async def sync(self, since, senders):
         sync_filter = {
@@ -167,7 +163,7 @@ class MatrixClient:
                 "state": {"types": ["m.room.encryption"]},
                 "timeline": {
                     "senders": sorted(senders),
-                    "types": ["m.room.message"],
+                    "types": ["m.reaction"],
                 },
             },
         }
@@ -193,17 +189,23 @@ def secret_values(path):
     return values
 
 
-def reply_text(body):
-    lines = body.splitlines(keepends=True)
-    for index, line in enumerate(lines):
-        if not line.startswith("> "):
-            return "".join(lines[index:]).strip()
-    return ""
-
-
-def reply_decision(body):
-    """What a reply says about the proposal it answers; None for anything but one plain word."""
-    return DECISIONS.get(reply_text(body).rstrip(".!").casefold())
+def reaction_decision(event):
+    """The event a person's reaction is on, and what it decides; None for anything else."""
+    content = event.get("content")
+    relation = content.get("m.relates_to") if isinstance(content, dict) else None
+    if event.get("type") != "m.reaction" or not isinstance(relation, dict):
+        return None
+    key = relation.get("key")
+    proposal = relation.get("event_id")
+    if (
+        relation.get("rel_type") != "m.annotation"
+        or not isinstance(key, str)
+        or not isinstance(proposal, str)
+    ):
+        return None
+    # Some clients add the mark that asks for the coloured picture.
+    decision = REACTIONS.get(key.rstrip("\ufe0f"))
+    return None if decision is None else (proposal, decision)
 
 
 def output_text(data):
@@ -258,7 +260,7 @@ class MatrixChannel:
                 event.get("type") == "m.room.encryption" for event in events
             ):
                 raise MatrixError(
-                    "an approval room must be unencrypted for plain-text replies"
+                    "an approval room must be unencrypted: the bot cannot encrypt"
                 )
 
     def set_cursor(self, cursor, persist):
@@ -320,16 +322,18 @@ class MatrixChannel:
                 raise MatrixError("sync returned no next_batch token")
             self.set_cursor(cursor, persist=True)
 
-    async def publish(self):
-        pending = [
+    def pending(self):
+        records = [
             record
             for record in self.service.store.data["requests"].values()
-            if record["channel"] == self.name
-            and record["status"] == "pending"
-            and record["proposal_event"] is None
+            if record["channel"] == self.name and record["status"] == "pending"
         ]
-        pending.sort(key=lambda record: (record["created"], record["request"]))
-        for record in pending:
+        return sorted(records, key=lambda record: (record["created"], record["request"]))
+
+    async def publish(self):
+        for record in self.pending():
+            if record["proposal_event"] is not None:
+                continue
             request_id = record["request"]
             command_line = shlex.join(
                 [record["host"], record["verb"], *record["arguments"]]
@@ -342,17 +346,43 @@ class MatrixChannel:
                     f"Approval request {request_id}: {record['description']}",
                     command_line,
                     f"Requester: {requester}",
-                    'Reply to this message with "approved" or "rejected".',
+                    "Click \u2705 to approve or \u274c to reject.",
                 ]
             )
             # The stored transaction makes a send with a lost response safe to retry.
             response = await self.client.send(
-                self.room_id, record["transaction"], message
+                self.room_id,
+                record["transaction"],
+                {"body": message, "msgtype": "m.text"},
             )
             event_id = response.get("event_id")
             if not isinstance(event_id, str):
                 raise MatrixError("sending a proposal returned no event ID")
             record["proposal_event"] = event_id
+            self.service.store.save()
+
+    async def offer_reactions(self):
+        for record in self.pending():
+            if record["proposal_event"] is None or record.get("reactions_offered"):
+                continue
+            for key, decision in REACTIONS.items():
+                relation = {
+                    "event_id": record["proposal_event"],
+                    "key": key,
+                    "rel_type": "m.annotation",
+                }
+                try:
+                    await self.client.send(
+                        self.room_id,
+                        f"{record['transaction']}-{decision}",
+                        {"m.relates_to": relation},
+                        kind="m.reaction",
+                    )
+                except MatrixError as error:
+                    # Already there: the service stopped before it could note that it had sent it.
+                    if error.code != "M_DUPLICATE_ANNOTATION":
+                        raise
+            record["reactions_offered"] = True
             self.service.store.save()
 
     async def receive(self):
@@ -383,6 +413,8 @@ class MatrixChannel:
             try:
                 await self.publish()
                 await self.receive()
+                # Last, so that a refused reaction holds up neither a proposal nor a decision.
+                await self.offer_reactions()
             except Exception as error:
                 self.log(error)
                 await asyncio.sleep(RETRY_SECONDS)
@@ -651,20 +683,10 @@ class ApprovalService:
             )
 
     def consider(self, channel_name, event):
-        if event.get("type") != "m.room.message":
+        answer = reaction_decision(event)
+        if answer is None:
             return
-        content = event.get("content", {})
-        if content.get("msgtype") != "m.text":
-            return
-        relation = content.get("m.relates_to", {})
-        reply = relation.get("m.in_reply_to", {}) if isinstance(relation, dict) else {}
-        proposal_event = reply.get("event_id") if isinstance(reply, dict) else None
-        body = content.get("body")
-        if not isinstance(proposal_event, str) or not isinstance(body, str):
-            return
-        decision = reply_decision(body)
-        if decision is None:
-            return
+        proposal_event, decision = answer
         record = next(
             (
                 candidate

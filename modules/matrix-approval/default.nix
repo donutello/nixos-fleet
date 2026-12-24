@@ -18,7 +18,7 @@ let
     options = {
       approver = mkOption {
         type = types.str;
-        description = "Matrix user ID whose own reply decides requests sent to this room.";
+        description = "Matrix user ID whose own reaction decides requests sent to this room.";
       };
       secret = mkOption {
         type = types.str;
@@ -174,7 +174,7 @@ in
     channels = mkOption {
       type = types.attrsOf channelType;
       default = { };
-      description = "Matrix rooms and the one person whose replies decide requests in each room.";
+      description = "Matrix rooms and the one person whose reactions decide requests in each room.";
     };
     commands = mkOption {
       type = types.attrsOf commandType;
@@ -237,6 +237,8 @@ in
         # A default: where the devbox is imported, its people connect to the socket, which authenticates them by
         # peer credentials, so the directory is opened to them there.
         RuntimeDirectoryMode = lib.mkDefault "0750";
+        # A running box holds on to the directory it started with, so a new one would cut it off until its next restart.
+        RuntimeDirectoryPreserve = "yes";
         StateDirectory = "approval";
         StateDirectoryMode = "0700";
         User = "root";

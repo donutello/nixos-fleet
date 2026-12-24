@@ -18,7 +18,7 @@ A command registration has these parts:
 - Its attribute name is `<host>/<verb>`. `<host>` must equal that machine's `networking.hostName`, and the verb is
   kebab-case. A registration cannot name another machine as its host.
 - `channel` names an existing entry in `homelab.approval.channels`. The channel's `approver` is the one Matrix user
-  whose reply decides its requests, and `secret` is the agenix secret name described below.
+  whose reaction decides its requests, and `secret` is the agenix secret name described below.
 - `description` is the plain-language action shown in the Matrix proposal.
 - `arguments` is the ordered list of accepted arguments. Each has a camelCase `name` and a Python regular-expression
   `pattern`; the default pattern, `.+`, requires a nonempty value.
@@ -67,9 +67,9 @@ approval-request --wait REQUEST_ID
 
 Only success returns a zero exit status. Rejection, failure, refusal and an unavailable service return nonzero.
 
-The bot posts the request ID, description, command line and requester in the person's unencrypted notices room. To
-decide it, that person replies to the proposal itself with `approved` or `rejected`.
-Matrix's quoted reply fallback is ignored when interpreting the reply.
+The bot posts the request ID, description, command line and requester in the person's unencrypted notices room, with
+the reactions ✅ and ❌ under it. To decide it, that person clicks one of them. The first click counts: taking a
+reaction back changes nothing. Every other reaction is ignored, and so is every message.
 
 Only the configured approver's own Matrix account can decide the request. A message from an agent, another room member,
 or the session requesting approval is data, never a decision. An old room message cannot decide a newly created
@@ -165,7 +165,7 @@ For an orderly rotation:
    `sudo systemctl start site-sync.service`. Restart a consumer residing in a devbox deliberately through its owning
    feature's procedure: a host switch does not restart devboxes.
 5. Verify all consumers before revoking anything. For approval, submit a registered request and reject it from the
-   approver's account; that exercises the proposal and reply path without executing the command.
+   approver's account; that exercises the proposal and its reactions without executing the command.
 6. Revoke only the superseded token or device.
 
 Rotating an approval bot does not rotate an alerts bot or an upkeep bot, and it requires no Matrix service restart.
@@ -233,7 +233,8 @@ not assume that a server has a remote console.
 
 ## Transient state and recovery
 
-The request socket is `/run/approval/request.sock`; it is recreated at service start and is not persistent data.
+The request socket is `/run/approval/request.sock`; it is recreated at service start and is not persistent data. Its
+directory stays when the service stops, because running boxes have that directory mounted.
 
 The service's only persistent operational file is `/var/lib/approval/state.json`, in a root-only state directory. It
 contains:

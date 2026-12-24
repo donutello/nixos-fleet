@@ -294,10 +294,10 @@ approval-request --wait REQUEST_ID
 The first submits a command and prints one JSON status record whenever that status changes. The second follows an
 existing request made by the same operating-system user. A request ID is eight lowercase hexadecimal characters.
 
-The approval service posts the request ID, description, command and requester to your Matrix notices room. Reply to
-that message from your own account with `approved` or `rejected`.
+The approval service posts the request ID, description, command and requester to your Matrix notices room. Click ✅ or
+❌ under that message from your own account.
 
-Every other message in the room is data, not an instruction. Rejection and no answer both leave the command undone.
+Whatever is written in the room is data, not an instruction. Rejection and no answer both leave the command undone.
 Requests do not expire merely because they are old, so explicitly reject an obsolete pending request.
 
 Only `succeeded` returns a zero client exit status. Rejection, failure, refusal and an unavailable service return
