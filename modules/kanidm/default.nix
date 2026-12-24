@@ -15,7 +15,7 @@ let
   kanidmPackage = pkgs.kanidm_1_12.withSecretProvisioning;
   kanidmBackupDirectory = "/var/lib/kanidm/backups";
   secretFile = name: secrets + "/${config.networking.hostName}/${name}.age";
-  dexOrigin = "https://login.${fleet.agentSites.domain}";
+  dexOrigin = serviceOrigin "sites-login";
   dexIssuer = "${dexOrigin}/dex";
   serviceOrigin = name: "https://${name}.${fleet.domain}";
   providerName = "kanidm";
