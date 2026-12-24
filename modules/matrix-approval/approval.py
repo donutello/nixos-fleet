@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import grp
+import html
 import json
 import os
 from pathlib import Path
@@ -208,6 +209,34 @@ def reaction_decision(event):
     return None if decision is None else (proposal, decision)
 
 
+def shown_as_is(text):
+    """HTML that shows exactly this text. Element decodes entities twice, so without the split a line holding
+    "&#x202e;" would be shown reversed, and one holding "&amp;" as if it held "&"."""
+    return html.escape(text).replace("&amp;", "<span>&amp;</span>")
+
+
+def proposal_message(record):
+    """What the approver sees: the action, its arguments as code, and who asks."""
+    arguments = record["arguments"]
+    # A lone argument is shown as it is: quoting would only make a shell line harder to read.
+    code = arguments[0] if len(arguments) == 1 else shlex.join(arguments)
+    requester = record["requester"]
+    if record["box"] is not None:
+        requester += f" (box {record['box']})"
+    source = f"{record['host']}/{record['verb']}, asked by {requester}, request {record['request']}"
+    lines = [record["description"], code, source]
+    title, block, small = (shown_as_is(line) for line in lines)
+    return {
+        "body": "\n".join(line for line in lines if line),
+        "format": "org.matrix.custom.html",
+        # Not a <pre> block: Element cuts its long lines off, and a hidden end could be approved unseen.
+        "formatted_body": f"<p><strong>{title}</strong></p>"
+        + (f"<p><code>{block}</code></p>" if block else "")
+        + f"<p><sub>{small}</sub></p>",
+        "msgtype": "m.text",
+    }
+
+
 def output_text(data):
     omitted = len(data) > OUTPUT_LIMIT
     text = data[-OUTPUT_LIMIT:].decode("utf-8", errors="replace")
@@ -334,26 +363,9 @@ class MatrixChannel:
         for record in self.pending():
             if record["proposal_event"] is not None:
                 continue
-            request_id = record["request"]
-            command_line = shlex.join(
-                [record["host"], record["verb"], *record["arguments"]]
-            )
-            requester = record["requester"]
-            if record["box"] is not None:
-                requester += f" (box {record['box']})"
-            message = "\n".join(
-                [
-                    f"Approval request {request_id}: {record['description']}",
-                    command_line,
-                    f"Requester: {requester}",
-                    "Click \u2705 to approve or \u274c to reject.",
-                ]
-            )
             # The stored transaction makes a send with a lost response safe to retry.
             response = await self.client.send(
-                self.room_id,
-                record["transaction"],
-                {"body": message, "msgtype": "m.text"},
+                self.room_id, record["transaction"], proposal_message(record)
             )
             event_id = response.get("event_id")
             if not isinstance(event_id, str):
@@ -562,10 +574,6 @@ class ApprovalService:
             else:
                 argv.append(token)
 
-        # Matrix refuses an event over 64 KiB, and the room's later requests would wait behind it for ever.
-        if len(json.dumps(shlex.join([host, verb, *arguments]))) > MAX_PROPOSAL_BYTES:
-            raise ApprovalError("the request is too long to be shown for approval; shorten its arguments")
-
         requests = self.store.data["requests"]
         request_id = uuid.uuid4().hex[:8]
         while request_id in requests:
@@ -592,6 +600,9 @@ class ApprovalService:
             "uid": uid,
             "verb": verb,
         }
+        # Matrix refuses an event over 64 KiB, and the room's later requests would wait behind it for ever.
+        if len(json.dumps(proposal_message(record))) > MAX_PROPOSAL_BYTES:
+            raise ApprovalError("the request is too long to be shown for approval; shorten its arguments")
         requests[request_id] = record
         self.store.save()
         if unattended:

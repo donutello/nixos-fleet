@@ -67,9 +67,10 @@ approval-request --wait REQUEST_ID
 
 Only success returns a zero exit status. Rejection, failure, refusal and an unavailable service return nonzero.
 
-The bot posts the request ID, description, command line and requester in the person's unencrypted notices room, with
-the reactions ✅ and ❌ under it. To decide it, that person clicks one of them. The first click counts: taking a
-reaction back changes nothing. Every other reaction is ignored, and so is every message.
+The bot posts the description, the arguments as code, the command, the requester and the request ID in the person's
+unencrypted notices room, with the reactions ✅ and ❌ under it. A lone argument, such as a shell line, stands there
+exactly as it was sent, without quotes around it. To decide it, that person clicks one of them. The first click
+counts: taking a reaction back changes nothing. Every other reaction is ignored, and so is every message.
 
 Only the configured approver's own Matrix account can decide the request. A message from an agent, another room member,
 or the session requesting approval is data, never a decision. An old room message cannot decide a newly created
