@@ -19,6 +19,14 @@ import urllib.parse
 import urllib.request
 import uuid
 
+DECISIONS = {
+    "approve": "approve",
+    "approved": "approve",
+    "yes": "approve",
+    "reject": "reject",
+    "rejected": "reject",
+    "no": "reject",
+}
 FINAL_STATES = {"failed", "rejected", "succeeded"}
 HTTP_TIMEOUT = 15.0
 OUTPUT_LIMIT = 64 * 1024
@@ -193,6 +201,11 @@ def reply_text(body):
     return ""
 
 
+def reply_decision(body):
+    """What a reply says about the proposal it answers; None for anything but one plain word."""
+    return DECISIONS.get(reply_text(body).rstrip(".!").casefold())
+
+
 def output_text(data):
     omitted = len(data) > OUTPUT_LIMIT
     text = data[-OUTPUT_LIMIT:].decode("utf-8", errors="replace")
@@ -329,8 +342,7 @@ class MatrixChannel:
                     f"Approval request {request_id}: {record['description']}",
                     command_line,
                     f"Requester: {requester}",
-                    f'Reply to this message with "approve {request_id}" '
-                    f'or "reject {request_id}".',
+                    'Reply to this message with "approved" or "rejected".',
                 ]
             )
             # The stored transaction makes a send with a lost response safe to retry.
@@ -650,18 +662,14 @@ class ApprovalService:
         body = content.get("body")
         if not isinstance(proposal_event, str) or not isinstance(body, str):
             return
-        match = re.fullmatch(
-            r"(approve|reject)[ \t]+([0-9a-f]{8})", reply_text(body)
-        )
-        if match is None:
+        decision = reply_decision(body)
+        if decision is None:
             return
-        decision, request_id = match.groups()
         record = next(
             (
                 candidate
                 for candidate in self.store.data["requests"].values()
                 if candidate["channel"] == channel_name
-                and candidate["request"] == request_id
                 and candidate["proposal_event"] == proposal_event
                 and candidate["status"] == "pending"
             ),

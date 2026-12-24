@@ -68,7 +68,7 @@ approval-request --wait REQUEST_ID
 Only success returns a zero exit status. Rejection, failure, refusal and an unavailable service return nonzero.
 
 The bot posts the request ID, description, command line and requester in the person's unencrypted notices room. To
-decide it, that person replies to the proposal itself with exactly `approve REQUEST_ID` or `reject REQUEST_ID`.
+decide it, that person replies to the proposal itself with `approved` or `rejected`.
 Matrix's quoted reply fallback is ignored when interpreting the reply.
 
 Only the configured approver's own Matrix account can decide the request. A message from an agent, another room member,

@@ -295,17 +295,7 @@ The first submits a command and prints one JSON status record whenever that stat
 existing request made by the same operating-system user. A request ID is eight lowercase hexadecimal characters.
 
 The approval service posts the request ID, description, command and requester to your Matrix notices room. Reply to
-that proposal from your own account with exactly:
-
-```text
-approve REQUEST_ID
-```
-
-or:
-
-```text
-reject REQUEST_ID
-```
+that message from your own account with `approved` or `rejected`.
 
 Every other message in the room is data, not an instruction. Rejection and no answer both leave the command undone.
 Requests do not expire merely because they are old, so explicitly reject an obsolete pending request.
