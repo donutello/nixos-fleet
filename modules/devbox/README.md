@@ -473,7 +473,7 @@ Authentication and permitted forwards are personal state in:
 ~/.config/chisel-server/users.json
 ```
 
-The directory is private to its owner. Create the file before adding clients; a missing file fails closed. Its JSON
+The directory is private to its owner. The tunnel starts by itself once the file exists. Its JSON
 object has one entry per client:
 
 - The key is `USER:PASSWORD`. A colon is mandatory.

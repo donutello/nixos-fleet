@@ -47,6 +47,7 @@ let
       person = devbox.user;
       inherit (devbox) home;
       browserProfile = "${home}/.local/share/agent-browser";
+      tunnelUsers = "${home}/.config/chisel-server/users.json";
     in
     {
       environment = {
@@ -143,13 +144,14 @@ let
             };
 
           # Each box needs its own listener and a person-owned live authfile; the stock module provides one dynamic-user system instance.
-          # A missing authfile fails closed instead of allowing every client.
+          # Its path unit starts it once the owner has written the authfile: until then no client may connect.
           devbox-tunnel =
             (userService person "Reverse tunnel for this box owner's machines"
-              "${lib.getExe' pkgs.chisel "chisel"} server --host ${devbox.address} --port ${toString tunnelPort} --reverse --socks5 --authfile ${home}/.config/chisel-server/users.json"
+              "${lib.getExe' pkgs.chisel "chisel"} server --host ${devbox.address} --port ${toString tunnelPort} --reverse --socks5 --authfile ${tunnelUsers}"
             )
             // {
               after = [ "network-online.target" ];
+              wantedBy = [ ];
               wants = [ "network-online.target" ];
             };
 
@@ -162,6 +164,11 @@ let
               environment.DISPLAY = display;
               requires = [ "devbox-display.service" ];
             };
+        };
+
+        paths.devbox-tunnel = {
+          pathConfig.PathExists = tunnelUsers;
+          wantedBy = [ "multi-user.target" ];
         };
 
         tmpfiles.rules = [
