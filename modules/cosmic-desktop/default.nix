@@ -1,8 +1,29 @@
 { lib, pkgs, ... }:
 
+let
+  # Bound to a key in COSMIC's settings.
+  clipboardHistory = pkgs.writeShellScriptBin "clipboard-history" ''
+    ${lib.getExe pkgs.cliphist} list | ${lib.getExe pkgs.fuzzel} --dmenu | ${lib.getExe pkgs.cliphist} decode | ${pkgs.wl-clipboard}/bin/wl-copy
+  '';
+in
 {
   # The askpass setting names the dialog only through a string, so keep its package reachable on its own.
-  environment.systemPackages = [ pkgs.zenity ];
+  environment.systemPackages = [
+    clipboardHistory
+    pkgs.zenity
+  ];
+  environment.sessionVariables.COSMIC_DATA_CONTROL_ENABLED = "1";
+
+  # COSMIC has no clipboard history of its own.
+  systemd.user.services.clipboard-history = {
+    description = "Remember what is copied";
+    partOf = [ "graphical-session.target" ];
+    serviceConfig = {
+      ExecStart = "${pkgs.wl-clipboard}/bin/wl-paste --watch ${lib.getExe pkgs.cliphist} store";
+      Restart = "on-failure";
+    };
+    wantedBy = [ "graphical-session.target" ];
+  };
 
   # COSMIC has no graphical SSH prompt; Zenity's password dialog accepts a pasted passphrase.
   programs.ssh.askPassword = lib.mkForce "${pkgs.writeShellScript "ssh-askpass" ''
