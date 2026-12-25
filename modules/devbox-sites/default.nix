@@ -57,6 +57,8 @@ let
     ];
     text = ''
       exec python3 ${./site-sync.py} admin \
+        --image-cpus ${lib.escapeShellArg cfg.imageLimits.cpus} \
+        --image-memory ${lib.escapeShellArg cfg.imageLimits.memory} \
         --register /var/lib/agent-sites/register/sites.json \
         --subordinate-size ${toString cfg.subordinateRange.size} \
         --subordinate-start ${toString cfg.subordinateRange.start} \
@@ -112,8 +114,6 @@ let
     ];
     text = ''
       exec python3 ${./site-sync.py} launch \
-        --image-cpus ${lib.escapeShellArg cfg.imageLimits.cpus} \
-        --image-memory ${lib.escapeShellArg cfg.imageLimits.memory} \
         --register /var/lib/agent-sites/register/sites.json \
         "$@"
     '';
@@ -213,11 +213,11 @@ in
     };
     imageLimits = {
       cpus = lib.mkOption {
-        description = "The processor limit passed to each site's Podman container, in Podman's --cpus syntax.";
+        description = "How many processors each image site may use.";
         type = lib.types.nonEmptyStr;
       };
       memory = lib.mkOption {
-        description = "The memory limit passed to each site's Podman container, in Podman's --memory syntax.";
+        description = "The memory limit of each image site, in systemd's MemoryMax= syntax.";
         type = lib.types.nonEmptyStr;
       };
     };
@@ -533,7 +533,7 @@ in
           requires = [ "container@${containerName}.service" ];
           serviceConfig = {
             ExecStart = "${siteSync}/bin/site-sync";
-            NoNewPrivileges = true;
+            # No NoNewPrivileges: it would reach `podman load` in the box, whose newuidmap has to gain them.
             PrivateTmp = true;
             ProtectHome = true;
             Type = "oneshot";

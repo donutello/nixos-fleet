@@ -19,8 +19,8 @@ The importing host must set:
 - `homelab.agentSites.hostAddress`: the host's bare IPv4 address on the private sites veth. The container uses this as
   its gateway.
 - `homelab.agentSites.localAddress`: the container's own bare IPv4 address on that veth.
-- `homelab.agentSites.imageLimits.cpus` and `.memory`: the processor and memory limits passed to each image site's
-  Podman container.
+- `homelab.agentSites.imageLimits.cpus` and `.memory`: how many processors and how much memory each image site may
+  use. systemd enforces them on the site's unit.
 - `homelab.agentSites.subordinateRange.start` and `.size`: the first container-local subordinate ID and the allocation
   size for each image site. The whole range must fit within the container's user-namespace window.
 - `homelab.agentSites.reservedNames`: every service label under `fleet.domain` that agents must not take, except
@@ -166,7 +166,8 @@ Other walls are independent of the sockets:
   to its own database.
 - Its service has a read-only system, a private temporary directory, no new privileges and a private device view. It
   may write only to its kept folder and runtime folder. Image sites additionally receive the userspace-networking
-  device needed for outbound connectivity.
+  device needed for outbound connectivity. An image site's unit lets programs gain privileges, which Podman needs,
+  and carries the processor and memory limits. The image sees the box's process list, as a folder site does.
 - The box's firewall lets nothing reach a port a site opens, from outside or from another site. Outbound connections
   remain allowed, so a site may call a local model or an outside service.
 - An image site runs through rootless Podman as the site's own user. Its runtime directory is mounted into the image,

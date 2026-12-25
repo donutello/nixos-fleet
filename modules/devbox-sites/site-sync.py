@@ -53,9 +53,9 @@ class Error(Exception):
     pass
 
 
-def run(args, check=True, input=None, env=None):
+def run(args, check=True, input=None, env=None, cwd=None):
     result = subprocess.run(
-        args, text=True, input=input, capture_output=True, env=env
+        args, text=True, input=input, capture_output=True, env=env, cwd=cwd
     )
     if check and result.returncode:
         detail = result.stderr.strip() or result.stdout.strip()
@@ -689,6 +689,8 @@ def podman_as(name, arguments, check=True):
             "podman", *arguments,
         ],
         check,
+        # The caller's folder may be closed to the site's account, and Podman then refuses to start.
+        cwd=KEPT / name,
     )
 
 
@@ -755,6 +757,8 @@ def image_id(name):
 
 def admin(argv):
     parser = argparse.ArgumentParser()
+    parser.add_argument("--image-cpus", required=True, type=float)
+    parser.add_argument("--image-memory", required=True)
     parser.add_argument("--register", required=True, type=Path)
     parser.add_argument("--subordinate-size", required=True, type=int)
     parser.add_argument("--subordinate-start", required=True, type=int)
@@ -802,6 +806,11 @@ def admin(argv):
             subordinate_ids(name, args.subordinate_start, args.subordinate_size)
             runtime_directory(name, account)
             prepare_image(name)
+            # The unit holds the limits: the site's account has no control groups for Podman to set them in.
+            run([
+                "systemctl", "set-property", "--runtime", f"agent-site@{name}.service",
+                f"MemoryMax={args.image_memory}", f"CPUQuota={args.image_cpus * 100:g}%",
+            ])
     elif args.action in {"start", "restart", "stop"}:
         run(["systemctl", args.action, f"agent-site@{name}.service"])
     else:
@@ -818,6 +827,8 @@ def admin(argv):
             sql(f"DROP ROLE {ident(name)}")
         if account is not None:
             run(["userdel", name], False)
+            # userdel keeps the group, and the next site of this name couldn't be made.
+            run(["groupdel", name], False)
         for path in (PUSHED / name, KEPT / name, RUNS / name, incoming_directory(name)):
             shutil.rmtree(path, ignore_errors=True)
         with contextlib.suppress(FileNotFoundError):
@@ -873,14 +884,12 @@ def demote(name, image):
 
 
 class Supervisor:
-    def __init__(self, site, image_memory, image_cpus, register_path):
+    def __init__(self, site, register_path):
         self.site = site
         self.register_path = register_path
         self.next_start = 0.0
         self.name = site["name"]
         self.account = pwd.getpwnam(self.name)
-        self.image_memory = image_memory
-        self.image_cpus = image_cpus
         self.run_directory = RUNS / self.name
         self.web_socket = self.run_directory / "web.sock"
         self.backend_socket = self.run_directory / "server.sock"
@@ -905,7 +914,8 @@ class Supervisor:
                 "podman", "run", "--pull=never", "--rm", "--network=pasta",
                 # Root in there is the site's own account, the only one that may use its folder, socket and database.
                 "--userns=host", "--user=0:0", "--name", f"agent-site-{self.name}",
-                "--memory", self.image_memory, "--cpus", self.image_cpus,
+                # The kernel refuses a new /proc in the box, whose own is partly masked.
+                "--pid=host",
                 "--volume", f"{KEPT / self.name}:/site-data:rw",
                 "--volume", f"{self.run_directory}:{self.run_directory}:rw",
                 "--volume", "/run/postgresql:/run/postgresql:rw",
@@ -1098,8 +1108,6 @@ class Supervisor:
 
 def launch(argv):
     parser = argparse.ArgumentParser()
-    parser.add_argument("--image-cpus", required=True)
-    parser.add_argument("--image-memory", required=True)
     parser.add_argument("--register", required=True, type=Path)
     parser.add_argument("name")
     args = parser.parse_args(argv)
@@ -1117,7 +1125,7 @@ def launch(argv):
         raise Error(f"site {args.name} has no account yet")
     asyncio.run(
         Supervisor(
-            {**site, "name": args.name}, args.image_memory, args.image_cpus, args.register
+            {**site, "name": args.name}, args.register
         ).serve()
     )
 
