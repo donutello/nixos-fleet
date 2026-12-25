@@ -868,6 +868,17 @@ def site_environment(site, backend_socket, image=False):
     return environment
 
 
+def kill_leftovers():
+    """Kills what else is left in the site's unit: without a process namespace Podman can't find an image's children."""
+    group = Path("/proc/self/cgroup").read_text().strip().rpartition("::")[2]
+    if "agent-site@" not in group:
+        return
+    for pid in Path(f"/sys/fs/cgroup{group}/cgroup.procs").read_text().split():
+        if int(pid) != os.getpid():
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(int(pid), signal.SIGKILL)
+
+
 def demote(name, image):
     account = pwd.getpwnam(name)
     libc = ctypes.CDLL(None, use_errno=True)
@@ -1033,20 +1044,23 @@ class Supervisor:
                 os.killpg(process.pid, number)
 
     async def stop_backend(self):
-        process = self.process
-        self.process = None
-        if process is not None:
-            if process.returncode is None:
-                self.signal_backend(process, signal.SIGTERM)
-                with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(process.wait(), timeout=10)
-            self.signal_backend(process, signal.SIGKILL)
-            await process.wait()
-        if self.site.get("image"):
-            podman_as(self.name, ["rm", "-f", f"agent-site-{self.name}"], False)
-        for path in (self.backend_socket, self.agent_socket):
-            with contextlib.suppress(FileNotFoundError):
-                path.unlink()
+        # A start while the old one is still going would be removed and killed with it.
+        async with self.start_lock:
+            process = self.process
+            self.process = None
+            if process is not None:
+                if process.returncode is None:
+                    self.signal_backend(process, signal.SIGTERM)
+                    with contextlib.suppress(TimeoutError):
+                        await asyncio.wait_for(process.wait(), timeout=10)
+                self.signal_backend(process, signal.SIGKILL)
+                await process.wait()
+            if self.site.get("image"):
+                podman_as(self.name, ["rm", "-f", f"agent-site-{self.name}"], False)
+                kill_leftovers()
+            for path in (self.backend_socket, self.agent_socket):
+                with contextlib.suppress(FileNotFoundError):
+                    path.unlink()
 
     async def idle_watch(self):
         while not self.stopping.is_set():
