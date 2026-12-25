@@ -1,11 +1,10 @@
 {
   config,
-  devbox,
   fleet,
   lib,
   pkgs,
   ...
-}:
+}@args:
 
 let
   servers = config.homelab.agentServers;
@@ -56,20 +55,23 @@ in
       hostKey = lib.mkDefault (fleet.sshHostKeys.${name} or null);
     }) fleet.publicAddresses;
 
-    mcp.look-at-servers = {
-      command = [
-        "${python}/bin/python3"
-        "${./server.py}"
-      ];
-      enabledByDefault = true;
-      environment = {
-        NC = "${pkgs.netcat-openbsd}/bin/nc";
-        PATH = lib.makeBinPath [ pkgs.openssh ];
-        SERVERS = "${pkgs.writeText "agent-servers.json" (builtins.toJSON servers)}";
-        SERVERS_KNOWN_HOSTS = "${pkgs.writeText "agent-servers-known-hosts" (
-          lib.concatStrings (lib.mapAttrsToList (name: server: "${name} ${server.hostKey}\n") pinned)
-        )}";
-        SERVERS_LOGIN = "${devbox.user}-agents";
+    # The login is the box user's, so a machine that imports this only declares the servers.
+    mcp = lib.optionalAttrs (args ? devbox) {
+      look-at-servers = {
+        command = [
+          "${python}/bin/python3"
+          "${./server.py}"
+        ];
+        enabledByDefault = true;
+        environment = {
+          NC = "${pkgs.netcat-openbsd}/bin/nc";
+          PATH = lib.makeBinPath [ pkgs.openssh ];
+          SERVERS = "${pkgs.writeText "agent-servers.json" (builtins.toJSON servers)}";
+          SERVERS_KNOWN_HOSTS = "${pkgs.writeText "agent-servers-known-hosts" (
+            lib.concatStrings (lib.mapAttrsToList (name: server: "${name} ${server.hostKey}\n") pinned)
+          )}";
+          SERVERS_LOGIN = "${args.devbox.user}-agents";
+        };
       };
     };
   };

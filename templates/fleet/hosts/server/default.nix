@@ -14,6 +14,7 @@
     modules.mcp-drive-browser
     modules.mcp-find-passages
     modules.mcp-look-at-pictures
+    modules.mcp-look-at-servers
     modules.mcp-look-at-video
     modules.mcp-look-up-nixos
     modules.mcp-make-pictures
