@@ -549,7 +549,6 @@ in
         timerConfig = {
           OnBootSec = "30s";
           OnUnitInactiveSec = "15s";
-          Persistent = true;
         };
         wantedBy = [ "timers.target" ];
       };
