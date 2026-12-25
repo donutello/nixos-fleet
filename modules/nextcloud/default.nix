@@ -87,11 +87,20 @@ in
             ;
           files_fulltextsearch = pkgs.homelab.nextcloud-search-files;
           inherit (apps) forms;
+          # pinned: https://github.com/xXRoxXeRXx/integration_immich/releases
+          integration_immich = pkgs.fetchNextcloudApp {
+            appName = "integration_immich";
+            appVersion = "1.9.3";
+            hash = "sha256-9Mojzo1HgG327ClS6XCLMtRT+2vqZCVsAhO/BaW0uec=";
+            license = "agpl3Plus";
+            url = "https://github.com/xXRoxXeRXx/integration_immich/releases/download/v1.9.3/integration_immich.tar.gz";
+          };
           fulltextsearch = pkgs.homelab.nextcloud-search-platform;
           fulltextsearch_sql = pkgs.homelab.nextcloud-search-postgresql;
           inherit (apps)
             integration_paperless
             mail
+            music
             notes
             onlyoffice
             tasks
