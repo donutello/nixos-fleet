@@ -11,7 +11,8 @@ box has only a socket to it, its own person's, at `/run/propose-changes/socket`.
 |---|---|
 | `read` | A GET of the provider's API: repositories, files, issues, pull requests, checks. Not webhooks, keys, or CI secrets and variables |
 | `fetch_branch` | Fetches a branch into a checkout, which has no login of its own for private repositories |
-| `push_branch` | Pushes a commit from a checkout to a branch. Never the default branch, `main` or `master`, and never by force |
+| `create_repository` | Creates a private repository of the person's own |
+| `push_branch` | Pushes a commit from a checkout to a branch, never by force. The default branch, `main` and `master` take only the first push of an empty repository |
 | `open_pull_request`, `comment`, `open_issue`, `edit` | Work on pull requests and issues |
 | `ask_to_merge` | Sends the merge to the person's notices room, with the pull request's title, link and commit |
 
@@ -132,7 +133,8 @@ server logins.
 - push branches, and move forward those that exist, which starts the repository's CI for them;
 - open, change, comment on and close issues and pull requests in the person's name.
 
-It can't merge, push to a default branch, delete, publish, or change settings. Keep a repository's stable branch its default one:
+It can create private repositories and fill them. It can't merge, push to the default branch of a repository that has
+commits, delete, publish, or change settings. Keep a repository's stable branch its default one:
 the service knows it by that.
 
 ## State, loss and recovery

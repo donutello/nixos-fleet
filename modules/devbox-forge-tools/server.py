@@ -92,7 +92,13 @@ def fetch_branch(provider: Provider, repository: str, folder: str, branch: str) 
         return f"{target} is {git(folder, 'rev-parse', target)}"
 
 
-@tool("""Push a commit of a local repository to a branch of your person's repository. Never to its default branch.
+@tool("""Create a repository of your person's own, private. Then `push_branch` its first commit to `main`.""")
+def create_repository(provider: Provider, name: str) -> str:
+    return send({"action": "create_repository", "provider": provider, "name": name})["link"]
+
+
+@tool("""Push a commit of a local repository to a branch of your person's repository. Never to the default branch, except the
+first push of an empty repository.
 
 `folder` is the checkout, `commit` what to push (a branch, `HEAD`). A branch that is already there only moves forward. Then
 `open_pull_request`.""")

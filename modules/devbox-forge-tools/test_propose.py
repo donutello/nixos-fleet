@@ -83,6 +83,20 @@ def test_a_branch_is_pushed_and_moves_only_forward(ask, bundle, tmp_path):
     assert "error" in ask("push", first, branch="fix/a")
 
 
+def test_an_empty_repository_takes_its_first_push_and_no_second(ask, bundle, tmp_path):
+    first, commit = bundle("one")
+    assert "error" not in ask("push", first, branch="main")
+    assert git(tmp_path / "forge/person/thing.git", "rev-parse", "main") == commit
+    second, _ = bundle("two")
+    assert "nobody pushes" in ask("push", second, branch="main")["error"]
+
+
+def test_a_new_repository_is_private(ask):
+    assert "error" not in ask("create_repository", name="thing", private=False)
+    assert CALLS[-1][:3] == ("POST", "/user/repos", {"name": "thing", "private": True})
+    assert "error" in ask("create_repository", name="a/b")
+
+
 def test_a_branch_is_fetched(ask, bundle, tmp_path):
     packed, commit = bundle("one")
     ask("push", packed, branch="a")
@@ -94,8 +108,11 @@ def test_a_branch_is_fetched(ask, bundle, tmp_path):
 
 @pytest.mark.parametrize("branch", ["main", "master", "MAIN", "release-1", "a..b", "-x", "refs/heads/../main", "a/", "x.lock", "", "a:main", "a b"])
 def test_these_branches_are_refused(ask, bundle, branch, tmp_path):
-    assert "error" in ask("push", bundle("one")[0], branch=branch)
-    assert git(tmp_path / "forge/person/thing.git", "for-each-ref") == ""
+    packed, _ = bundle("one")
+    ask("push", packed, branch="kept")
+    before = git(tmp_path / "forge/person/thing.git", "for-each-ref")
+    assert "error" in ask("push", packed, branch=branch)
+    assert git(tmp_path / "forge/person/thing.git", "for-each-ref") == before
 
 
 @pytest.mark.parametrize("action", ["push", "propose", "comment", "open_issue", "edit"])
