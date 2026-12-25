@@ -31,4 +31,5 @@ they seldom go badly wrong, and a wall that stops work costs their person more t
 - **Only named commands.** Each is narrow, but work on a server needs a new one every time, and until it is deployed the person types
   the line themselves.
 - **A person's key with a passphrase on the devbox.** Agents act at once, but whoever controls the box can wait for the passphrase.
+- **A way to run without asking, for a box or for some hours.** A controlled box waits for it, then has the server.
 - **Approval in the session's terminal.** It is where the person works, but whoever controls the box can type there too.

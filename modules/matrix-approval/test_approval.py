@@ -25,6 +25,7 @@ def decide(event):
             "approver": PERSON,
             "channel": "person",
             "proposal_event": f"${name}",
+            "request": name,
             "status": "pending",
         }
         for name in ("first", "second")
@@ -159,7 +160,6 @@ def test_a_request_too_long_for_matrix_is_refused():
         "argv": ["{line}"],
         "channel": "person",
         "description": "Run a line",
-        "unattended": {},
     }
     requests = {}
     service = SimpleNamespace(
@@ -174,6 +174,37 @@ def test_a_request_too_long_for_matrix_is_refused():
     assert not requests
     ApprovalService.submit(service, 1, {**payload, "arguments": ["x" * 20_000]})
     assert len(requests) == 1
+
+
+def test_a_request_from_a_box_waits_for_the_approver(capsys):
+    command = {
+        "arguments": [],
+        "argv": ["true"],
+        "channel": "person",
+        "description": "Run a line",
+        # What used to let a box skip the question; nothing may read it.
+        "unattended": {"work": True},
+    }
+    requests, ran = {}, []
+    service = SimpleNamespace(
+        commands={"server/run": command},
+        configuration={"channels": {"person": {"approver": PERSON}}},
+        execute=lambda record: record["request"],
+        requesters_by_uid={1: {"box": "work", "channel": "person", "name": "agents"}},
+        spawn=ran.append,
+        store=SimpleNamespace(data={"requests": requests}, save=lambda: None),
+    )
+    payload = {"arguments": [], "host": "server", "verb": "run"}
+    request_id = ApprovalService.submit(service, 1, payload)["request"]
+    assert requests[request_id]["status"] == "pending"
+    assert ran == []
+
+    requests[request_id]["proposal_event"] = "$proposal"
+    relation = {"event_id": "$proposal", "key": "\u2705", "rel_type": "m.annotation"}
+    event = {"content": {"m.relates_to": relation}, "event_id": "$answer", "sender": PERSON, "type": "m.reaction"}
+    ApprovalService.consider(service, "person", event)
+    assert ran == [request_id]
+    assert f"approval {request_id}: approve by {PERSON}, event $answer" in capsys.readouterr().err
 
 
 def test_a_proposal_gets_both_marks_once():

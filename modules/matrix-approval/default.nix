@@ -60,11 +60,6 @@ let
         type = types.str;
         description = "Plain-language action shown with the approval request.";
       };
-      unattended = mkOption {
-        type = types.attrsOf types.bool;
-        default = { };
-        description = "Per-box permission to run without asking. An omitted box is always off.";
-      };
     };
   };
 
@@ -73,7 +68,7 @@ let
       box = mkOption {
         type = types.nullOr types.str;
         default = null;
-        description = "Box name matched by unattended allowances, or null for a caller that is not a box.";
+        description = "Box the caller runs in, shown with its requests, or null for a caller that is not a box.";
       };
       channel = mkOption {
         type = types.str;
@@ -83,11 +78,6 @@ let
   };
 
   commandNames = lib.attrNames cfg.commands;
-  requesterBoxes = lib.unique (
-    lib.concatMap (requester: lib.optional (requester.box != null) requester.box) (
-      lib.attrValues cfg.requesters
-    )
-  );
   secretNames = lib.unique (map (channel: channel.secret) (lib.attrValues cfg.channels));
 
   validCommandName =
@@ -129,12 +119,6 @@ let
   invalidRequesterChannels = lib.filter (
     name: !builtins.hasAttr cfg.requesters.${name}.channel cfg.channels
   ) (lib.attrNames cfg.requesters);
-  invalidUnattendedBoxes = lib.concatMap (
-    name:
-    map (box: "${name}: ${box}") (
-      lib.filter (box: !lib.elem box requesterBoxes) (lib.attrNames cfg.commands.${name}.unattended)
-    )
-  ) commandNames;
 
   runtimeConfig = pkgs.writeText "approval-config.json" (
     builtins.toJSON {
@@ -149,7 +133,6 @@ let
           argv
           channel
           description
-          unattended
           ;
       }) cfg.commands;
       requesters = lib.mapAttrs (_: requester: {
@@ -218,10 +201,6 @@ in
       {
         assertion = invalidRequesterChannels == [ ];
         message = "Approval requesters name an unknown channel: ${lib.concatStringsSep ", " invalidRequesterChannels}";
-      }
-      {
-        assertion = invalidUnattendedBoxes == [ ];
-        message = "Approval unattended allowances name no requester's box: ${lib.concatStringsSep ", " invalidUnattendedBoxes}";
       }
     ];
 

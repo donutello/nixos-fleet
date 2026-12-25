@@ -579,23 +579,21 @@ class ApprovalService:
         while request_id in requests:
             request_id = uuid.uuid4().hex[:8]
         channel = command["channel"]
-        box = identity["box"]
-        unattended = box is not None and command["unattended"].get(box, False)
         record = {
             "approver": self.configuration["channels"][channel]["approver"],
             "arguments": arguments,
             "argv": argv,
-            "box": box,
+            "box": identity["box"],
             "channel": channel,
             "command": command_name,
             "created": time.time(),
-            "decision": "unattended" if unattended else None,
+            "decision": None,
             "description": command["description"],
             "host": host,
             "proposal_event": None,
             "request": request_id,
             "requester": identity["name"],
-            "status": "approved" if unattended else "pending",
+            "status": "pending",
             "transaction": uuid.uuid4().hex,
             "uid": uid,
             "verb": verb,
@@ -605,8 +603,6 @@ class ApprovalService:
             raise ApprovalError("the request is too long to be shown for approval; shorten its arguments")
         requests[request_id] = record
         self.store.save()
-        if unattended:
-            self.spawn(self.execute(record))
         return public_record(record)
 
     def status(self, uid, request_id):
@@ -717,6 +713,11 @@ class ApprovalService:
         record["decision"] = decision
         record["decision_by"] = event["sender"]
         record["decision_event"] = event_id
+        print(
+            f"approval {record['request']}: {decision} by {event['sender']}, event {event_id}",
+            file=sys.stderr,
+            flush=True,
+        )
         if decision == "reject":
             record["status"] = "rejected"
             record["error"] = "rejected in Matrix"

@@ -59,7 +59,7 @@ For a Forgejo collaborator, `permission` is `read`, `write` or `admin`. GitHub o
 repositories the permission argument does not select a finer role. The registered argument accepts lowercase letters
 only.
 
-No verb is allowed to run unattended. The request executes only after that person approves it from their own Matrix
+Every verb waits: the request executes only after that person approves it from their own Matrix
 account in their notices room; rejection or no answer executes nothing. See the
 [approval procedure](../matrix-approval/README.md) for replies, request IDs and failure behaviour.
 

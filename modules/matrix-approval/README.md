@@ -24,12 +24,12 @@ A command registration has these parts:
   `pattern`; the default pattern, `.+`, requires a nonempty value.
 - `argv` is a nonempty argument vector. A declared argument occurs as a complete `{name}` item, exactly once, and there
   are no undeclared placeholders. Substitution never joins an argument with other text or evaluates it as shell syntax.
-- `unattended` maps box names to permission to run without asking. Leave it at its default empty set where every action
-  must wait for approval. An omitted box is always off.
+
+Nothing skips the approval: every request waits for the approver's reaction.
 
 The local users allowed to submit requests are entries in `homelab.approval.requesters`. The socket authenticates the
-operating-system UID, and that identity's channel must match the command's channel. A requester with no `box` can never
-receive an unattended allowance. An unattended box name must also belong to a declared requester.
+operating-system UID, and that identity's channel must match the command's channel. A requester's `box` is shown with
+its requests.
 
 The service checks the argument count, rejects control characters and matches each complete argument against its
 pattern. It then executes `argv` directly, without a shell, as root, with `/` as the working directory and standard
@@ -48,7 +48,7 @@ nix flake check
 ```
 
 The configuration assertions reject a command for another host, an unknown channel, mismatched arguments and
-placeholders, an unknown requester channel, and an unattended allowance for an undeclared box.
+placeholders, and an unknown requester channel.
 
 ## Submit and decide a request
 
@@ -71,6 +71,7 @@ The bot posts the description, the arguments as code, the command, the requester
 unencrypted notices room, with the reactions ✅ and ❌ under it. A lone argument, such as a shell line, stands there
 exactly as it was sent, without quotes around it. To decide it, that person clicks one of them. The first click
 counts: taking a reaction back changes nothing. Every other reaction is ignored, and so is every message.
+The journal records each decision with its sender and event.
 
 Only the configured approver's own Matrix account can decide the request. A message from an agent, another room member,
 or the session requesting approval is data, never a decision. An old room message cannot decide a newly created
