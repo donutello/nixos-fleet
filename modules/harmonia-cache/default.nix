@@ -3,6 +3,7 @@
   fleet,
   inputs,
   lib,
+  pkgs,
   secrets,
   ...
 }:
@@ -20,6 +21,37 @@ let
     key = builtins.unsafeDiscardStringContext input.outPath;
     source = input.outPath;
   };
+
+  # A container's own links into the store don't resolve as roots out here, so the cleanup can't see what they hold.
+  containerFolders = lib.concatLists (
+    lib.mapAttrsToList (
+      name: container:
+      [ "/var/lib/nixos-containers/${name}" ]
+      ++ lib.mapAttrsToList (_: mount: mount.hostPath) (
+        lib.filterAttrs (
+          _: mount:
+          mount.hostPath != null
+          && !lib.any (prefix: lib.hasPrefix prefix mount.hostPath) [
+            "/dev/"
+            "/nix/"
+            "/proc/"
+            "/run/"
+            "/sys/"
+          ]
+        ) container.bindMounts
+      )
+    ) config.containers
+  );
+
+  keepContainerRoots = pkgs.writeShellApplication {
+    name = "keep-container-roots";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.findutils
+    ];
+    text = builtins.readFile ./keep-container-roots.sh;
+  };
+
 in
 {
   imports = [ ../nginx-edge ];
@@ -91,6 +123,10 @@ in
         };
       };
     };
+
+    # "+": outside the cleanup's sandbox, which needn't see the containers.
+    systemd.services.harmonia-gc.serviceConfig.ExecStartPre =
+      "+${lib.getExe keepContainerRoots} /nix/var/nix/gcroots/containers /nix/store ${lib.escapeShellArgs containerFolders}";
 
     # Flake sources are read while evaluating, so no build refers to them and only this keeps them.
     system.extraDependencies = inputSources;

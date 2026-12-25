@@ -171,5 +171,10 @@ The links under `/var/lib/config-builds/systems`, the profile generations and th
 machine's own system, are what `harmonia-gc` keeps. `keep-derivations` and `keep-outputs` also keep what is needed to
 build those systems again offline.
 
+A container's links into the store, such as the development environments in a devbox's home, don't resolve as roots on
+the host. Before each cleanup, `keep-container-roots` reads them from every container's folders and roots what they
+point at in `/nix/var/nix/gcroots/containers`. If it can't read a folder, the cleanup doesn't run. Only symlinks count: a
+store path named inside a file, such as a script's first line, is not kept by this.
+
 No model weights, checkpoints or OCI images are restored by this procedure: they are kept outside the Nix store and
 are not binary-cache contents.
