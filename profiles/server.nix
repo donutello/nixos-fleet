@@ -3,6 +3,7 @@
   fleet,
   lib,
   modules,
+  pkgs,
   secrets,
   ...
 }:
@@ -29,6 +30,9 @@ in
     }
 
     (lib.mkIf (repository != null) {
+      # Nix runs git to fetch the repository, so without it an update by hand fails.
+      environment.systemPackages = [ pkgs.git ];
+
       system.autoUpgrade = {
         enable = true;
         dates = "05:00";
