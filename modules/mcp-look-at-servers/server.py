@@ -73,11 +73,16 @@ RUN_AS_ROOT = """Run one shell line as root on a server, after your person has a
 They see the whole line and nothing else, so it must speak for itself: one line, one purpose, no encoded text. Say in
 the session what it does before you send it. It waits up to two minutes for the answer; after that `look` with
 `wait REQUEST` picks the result up. No answer means no, and a rejected line isn't sent again in other words. A long job
-belongs in a unit of its own (`systemd-run --unit=NAME …`), since a person's next line waits until this one ends."""
+belongs in a unit of its own (`systemd-run --unit=NAME …`), since a person's next line waits until this one ends.""" + (
+    f"\n\nOn {' and '.join(OPEN)} nobody is asked: the line runs as root at once, with `sudo`." if OPEN else ""
+)
 
 
 @mcp.tool(description=RUN_AS_ROOT, structured_output=False)
 def run_as_root(server: Literal[tuple(SERVERS)], line: str) -> str:
+    if not SERVERS[server]["readonlyShell"]:
+        # The fleet doesn't run it, so it has no approval service: its owner gives the login sudo instead.
+        return ask(server, shlex.join(["sudo", "-n", "sh", "-c", line]))
     return ask(server, shlex.join(["request", server, f"run-as-root-{PERSON}", line]))
 
 
