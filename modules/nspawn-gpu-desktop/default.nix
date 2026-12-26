@@ -190,6 +190,18 @@ in
     };
 
     systemd.services = lib.mkIf run {
+      # A blanked LCD draws what a lit one does: with the desktop stopped, the console must put the monitor to sleep.
+      "console-screen-standby" = {
+        after = [ "getty@tty1.service" ];
+        description = "Let the server's text console put its monitor on standby";
+        environment.TERM = "linux";
+        script = ''
+          ${pkgs.util-linux}/bin/setterm --blank 2 --powersave powerdown --powerdown 2 < /dev/tty1 > /dev/tty1
+        '';
+        serviceConfig.Type = "oneshot";
+        wantedBy = [ "multi-user.target" ];
+      };
+
       "container@${containerName}" = {
         serviceConfig = {
           CPUWeight = cfg.cpuWeight;
