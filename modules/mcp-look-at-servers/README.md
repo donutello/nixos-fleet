@@ -8,6 +8,8 @@
 - `run_as_root` posts one shell line in its person's notices room and runs it as root once they approve it there. It works
   on a server that runs the [approval service](../matrix-approval/README.md) with a channel for that person, and only for a
   fleet's admins. After two minutes without an answer it returns the request's ID, and `look` with `wait ID` picks the result up.
+  On a server the fleet doesn't run nobody is asked: the line runs at once with `sudo -n`, which works only if the login
+  there may use sudo without a password.
 
 ## The servers
 
@@ -21,8 +23,8 @@ homelab.agentServers.NAME = {
 ```
 
 A server the fleet doesn't run has no read-only shell: say `readonlyShell = false`, and whoever runs it makes an ordinary account
-named `PERSON-agents` there, without sudo, with the person's agent key in its `authorized_keys`. An agent can run any command
-there, with that account's rights and no more. Without a `hostKey` the first key the server shows is remembered in the box's
+named `PERSON-agents` there, with the person's agent key in its `authorized_keys`. An agent can run any command
+there, with that account's rights and no more: give it sudo only if agents may be root on that server without asking. Without a `hostKey` the first key the server shows is remembered in the box's
 `~/.ssh/known_hosts`.
 
 ## A box's key
