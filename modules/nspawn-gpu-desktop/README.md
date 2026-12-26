@@ -269,3 +269,6 @@ The device allowlist, read-only store bind, resource limits and network filterin
 run games as root. Keep games and ordinary desktop activity unprivileged, and grant administrative elevation only to
 people who are also trusted with the consequence of server-root compromise. Reinstalling only the guest is not
 sufficient response to a guest-root compromise.
+
+Devices plugged in while the desktop runs reach it through `desktop-hotplug-relay`, which repeats the host's udev messages in
+the container's network namespace. After a change to it, run `test_hotplug_relay.py`.
