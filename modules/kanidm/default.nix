@@ -143,6 +143,15 @@ let
         originLanding = "${origin}/";
         redirectUrls = [ "${origin}/accounts/oidc/${providerName}/login/callback/" ];
       };
+    torrent =
+      let
+        origin = serviceOrigin "torrent";
+      in
+      {
+        displayName = "Torrents";
+        originLanding = "${origin}/";
+        redirectUrls = [ "${origin}/api/auth/oidc/callback" ];
+      };
     vikunja =
       let
         origin = serviceOrigin "plans";

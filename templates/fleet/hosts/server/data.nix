@@ -11,8 +11,8 @@
     modules.onlyoffice
     modules.paperless
     modules.postgresql
+    modules.qbittorrent
     modules.restic-backup
-    modules.transmission
   ];
 
   homelab = {
@@ -22,6 +22,5 @@
       libraryRoot = "/mnt/bulk/media";
       openSubtitlesSecret = "open-subtitles";
     };
-    torrents.rpcUsername = "torrent";
   };
 }
