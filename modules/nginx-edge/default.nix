@@ -118,7 +118,7 @@ let
         fi
 
         if ! openssl x509 -in "$certificate" -noout -checkend 1209600; then
-          printf 'certificate %s has less than 30 days left: %s\n' "$name" "$end_date"
+          printf 'certificate %s has less than 14 days left: %s\n' "$name" "$end_date"
           expiring=1
         fi
       done
@@ -222,7 +222,7 @@ in
 
       systemd = {
         services.certificate-expiry = {
-          description = "Fail when an issued certificate has less than 30 days left";
+          description = "Fail when an issued certificate has less than 14 days left";
           serviceConfig = {
             ExecStart = "${certificateExpiry}/bin/certificate-expiry";
             Type = "oneshot";
