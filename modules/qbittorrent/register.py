@@ -34,7 +34,9 @@ for command, option in (("create-user", "--password"), ("change-password", "--ne
     )
 server = subprocess.Popen([qui, "serve", "--config-dir", config_dir], env=environment)
 base = f"http://127.0.0.1:{port}/api"
-opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+# qui marks its session cookie Secure, after its public https address, and here the connection is plain loopback.
+cookies = http.cookiejar.CookieJar(http.cookiejar.DefaultCookiePolicy(secure_protocols=("http", "https")))
+opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookies))
 
 
 def call(path, body=None):
@@ -48,16 +50,16 @@ def call(path, body=None):
 
 
 try:
-    # Just after its start qui can refuse a session it has only now made, so the login is repeated until the list comes.
+    # The server takes a moment to listen.
     for attempt in range(60):
         try:
             call("/auth/login", {"username": "setup", "password": password})
-            instances = call("/instances")
             break
         except (urllib.error.URLError, OSError):
             if attempt == 59:
                 raise
             time.sleep(1)
+    instances = call("/instances")
     if not instances:
         call(
             "/instances",
