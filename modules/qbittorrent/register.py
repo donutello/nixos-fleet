@@ -25,11 +25,13 @@ environment = dict(
     QUI__OIDC_ENABLED="false",
     QUI__OIDC_DISABLE_BUILT_IN_LOGIN="false",
 )
-subprocess.run(
-    [qui, "create-user", "--config-dir", config_dir, "--username", "setup", "--password", password],
-    env=environment,
-    check=True,
-)
+# An earlier run that stopped halfway left the account behind, so the password is set again.
+for command, option in (("create-user", "--password"), ("change-password", "--new-password")):
+    subprocess.run(
+        [qui, command, "--config-dir", config_dir, "--username", "setup", option, password],
+        env=environment,
+        check=True,
+    )
 server = subprocess.Popen([qui, "serve", "--config-dir", config_dir], env=environment)
 base = f"http://127.0.0.1:{port}/api"
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
@@ -46,14 +48,17 @@ def call(path, body=None):
 
 
 try:
-    for _ in range(60):
+    # Just after its start qui can refuse a session it has only now made, so the login is repeated until the list comes.
+    for attempt in range(60):
         try:
-            urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2)
+            call("/auth/login", {"username": "setup", "password": password})
+            instances = call("/instances")
             break
         except (urllib.error.URLError, OSError):
+            if attempt == 59:
+                raise
             time.sleep(1)
-    call("/auth/login", {"username": "setup", "password": password})
-    if not call("/instances"):
+    if not instances:
         call(
             "/instances",
             {"name": "qBittorrent", "host": qbittorrent, "username": "", "password": "", "hasLocalFilesystemAccess": True},
