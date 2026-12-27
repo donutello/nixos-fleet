@@ -111,6 +111,8 @@ let
     runtimeInputs = [
       pkgs.podman
       pkgs.python3
+      # runuser: the cleanup after an image site's stop runs Podman as the site's account.
+      pkgs.util-linux
     ];
     text = ''
       exec python3 ${./site-sync.py} launch \
