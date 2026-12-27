@@ -68,6 +68,8 @@ in
         torrentingPort = peerPort;
         serverConfig = {
           BitTorrent.Session = {
+            # The library shows a file by its name's ending, so an unfinished one gets another.
+            AddExtensionToIncompleteFiles = true;
             DefaultSavePath = filmsDirectory;
             DHTEnabled = true;
             GlobalMaxRatio = 2;

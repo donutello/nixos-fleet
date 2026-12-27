@@ -9,7 +9,7 @@ qBittorrent has none at all: it listens on loopback, where the firewall lets onl
 | `films` (also the default, without a category) | `films` |
 | `series` | `series` |
 
-Sharing stops at a ratio of 2. No port is forwarded to the peer port (6881).
+An unfinished file ends in `.!qB`, so the media service shows it only when it is complete. Sharing stops at a ratio of 2. No port is forwarded to the peer port (6881).
 
 ## Let a person in
 
