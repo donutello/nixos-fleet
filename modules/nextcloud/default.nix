@@ -94,6 +94,8 @@ in
             hash = "sha256-9Mojzo1HgG327ClS6XCLMtRT+2vqZCVsAhO/BaW0uec=";
             license = "agpl3Plus";
             url = "https://github.com/xXRoxXeRXx/integration_immich/releases/download/v1.9.3/integration_immich.tar.gz";
+            # The hash is of the unpacked app.
+            unpack = true;
           };
           fulltextsearch = pkgs.homelab.nextcloud-search-platform;
           fulltextsearch_sql = pkgs.homelab.nextcloud-search-postgresql;
