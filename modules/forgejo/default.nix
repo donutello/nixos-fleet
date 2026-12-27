@@ -148,11 +148,16 @@ in
       };
       requires = [ "forgejo.service" ];
       restartTriggers = [ config.age.secrets.kanidm-forgejo.file ];
+      # The sign-in host's answer is needed, and after a power cut it can take minutes to give one.
+      startLimitBurst = 20;
+      startLimitIntervalSec = 900;
       serviceConfig = {
         ExecStart = "${authSetup}/bin/forgejo-sign-in";
         Group = cfg.group;
         LoadCredential = [ "kanidm-forgejo:${config.age.secrets.kanidm-forgejo.path}" ];
         RemainAfterExit = true;
+        Restart = "on-failure";
+        RestartSec = 30;
         Type = "oneshot";
         User = cfg.user;
       };

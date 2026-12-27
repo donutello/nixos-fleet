@@ -1,7 +1,7 @@
 """Works on a person's repositories for the agents in their box: reads, fetches, pushes a branch, opens a pull request, comments.
 
 One request per connection, on standard input and output: a line of JSON, for a push followed by a git bundle. The tokens
-stay with this service. It never writes to a repository's default branch and never merges: that takes an approval.
+stay with this service. It never writes to the default branch of a protected repository and never merges: that takes an approval.
 """
 
 import json
@@ -43,6 +43,7 @@ OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), WithoutTok
 class Provider:
     def __init__(self, name, settings, token):
         self.name, self.api, self.git, self.token = name, settings["api"], settings["git"], token
+        self.protected = {repository.lower() for repository in settings["protected"]}
 
     def call(self, method, path, body=None):
         request = urllib.request.Request(
@@ -147,8 +148,9 @@ def fetch(provider, request, _):
 def push(provider, request, bundle):
     record, _login = provider.own(request["repository"])
     branch = branch_name(request)
-    if branch.lower() in KEPT | {record["default_branch"].lower()}:
-        raise Refused(f"nobody pushes to {branch}: push another branch and open a pull request")
+    # A protected repository's default branch is what something runs, so it moves only by a merge. Forges ignore case.
+    if record["full_name"].lower() in provider.protected and branch.lower() in KEPT | {record["default_branch"].lower()}:
+        raise Refused(f"nobody pushes to {branch} of {record['full_name']}: push another branch and open a pull request")
     with tempfile.TemporaryDirectory() as folder:
         packed = Path(folder, "bundle")
         with packed.open("wb") as file:
@@ -158,6 +160,14 @@ def push(provider, request, bundle):
         git("fetch", "--quiet", str(packed), "refs/heads/proposal:refs/heads/proposal")
         target = f"{provider.git}/{request['repository']}.git"
         return {"text": git("push", target, f"refs/heads/proposal:refs/heads/{branch}")}
+
+
+def create_repository(provider, request, _):
+    """A new repository of the person's own. Always private: making it public is theirs to do."""
+    name = request["name"]
+    if REPOSITORY.fullmatch(f"owner/{name}") is None or name.startswith((".", "-")):
+        raise Refused("that isn't a usable repository name")
+    return {"link": provider.ask("POST", "/user/repos", {"name": name, "private": True})["html_url"]}
 
 
 def propose(provider, request, _):
@@ -185,7 +195,7 @@ def edit(provider, request, _):
     return link(provider.ask("PATCH", f"/repos/{request['repository']}/issues/{number(request)}", changes))
 
 
-ACTIONS = {"comment": comment, "edit": edit, "fetch": fetch, "open_issue": open_issue, "propose": propose, "push": push, "read": read}
+ACTIONS = {"comment": comment, "create_repository": create_repository, "edit": edit, "fetch": fetch, "open_issue": open_issue, "propose": propose, "push": push, "read": read}
 
 
 def answer(settings, tokens, line, rest):

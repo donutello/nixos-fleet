@@ -12,11 +12,14 @@ COSMIC's NixOS module enables UPower and, by default, acpid, system76-scheduler 
 
 Enabling COSMIC does not disable either of those conflicting power services. A machine that should use COSMIC's own power daemon must leave power-profiles-daemon and TuneD disabled.
 
-## Clipboard managers
+## Clipboard history
 
-A clipboard manager needs COSMIC's data-control protocols, which upstream leaves disabled by default. They are enabled by setting `COSMIC_DATA_CONTROL_ENABLED=1` in the session environment.
+COSMIC has none of its own. The module enables COSMIC's data-control protocols, which a clipboard manager needs and
+upstream leaves off (`COSMIC_DATA_CONTROL_ENABLED=1`), runs `cliphist` for each graphical session, and installs the
+command `clipboard-history`, which lists what was copied and puts the chosen entry back on the clipboard. Each person
+binds it to a key themselves: **Settings → Keyboard → Keyboard shortcuts → Custom shortcuts**.
 
-This module does not set that variable, so importing it alone does not make a clipboard manager work.
+What was copied, passwords included, stays in the person's `~/.cache/cliphist` until `cliphist wipe`.
 
 ## State and restore
 

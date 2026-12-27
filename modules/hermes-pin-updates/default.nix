@@ -21,7 +21,7 @@ let
         "memory"
         "skills"
       ];
-      reasoning_effort = "medium";
+      reasoning_effort = "high";
     };
     gateway.platforms = { };
     mcp_servers = { };

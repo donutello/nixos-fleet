@@ -10,7 +10,8 @@
 let
   cfg = config.homelab.projectCi;
   containerName = "project-ci";
-  uidBase = 100000;
+  # A multiple of 65536, which nspawn demands before it takes ownership of a root's files.
+  uidBase = 131072;
   podmanSocket = "unix:///run/podman/podman.sock";
 
   githubRunners = lib.flatten (
@@ -387,6 +388,9 @@ in
 
       # Nested container networking needs both the device and its administrative capability.
       enableTun = true;
+      # With a fixed first user, nspawn leaves the root's files to the host's root unless told, and nothing in the
+      # container can then be written, so its activation fails.
+      extraFlags = [ "--private-users-ownership=chown" ];
       inherit (cfg) hostAddress;
       inherit (cfg) localAddress;
       privateNetwork = true;

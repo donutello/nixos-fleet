@@ -71,7 +71,7 @@ in
   "server/site-forgejo-token.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
   "server/site-github-client-secret.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
   "server/site-github-token.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
-  "server/torrent-rpc.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
+  "server/torrent-session.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
   "server/transcribe-hf.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
   "server/upkeep-forge.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
   "server/upkeep-github.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
@@ -94,6 +94,7 @@ in
   "shared/kanidm-nextcloud.age" = readers (hostKeys ++ adminKeys);
   "shared/kanidm-open-webui.age" = readers (hostKeys ++ adminKeys);
   "shared/kanidm-paperless.age" = readers (hostKeys ++ adminKeys);
+  "shared/kanidm-torrent.age" = readers (hostKeys ++ adminKeys);
   "shared/kanidm-trilium-alex.age" = readers (hostKeys ++ adminKeys);
   "shared/kanidm-vikunja.age" = readers (hostKeys ++ adminKeys);
   "shared/llm-alex.age" = readers (hostKeys ++ adminKeys);

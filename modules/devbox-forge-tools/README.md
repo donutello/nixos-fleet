@@ -11,7 +11,8 @@ box has only a socket to it, its own person's, at `/run/propose-changes/socket`.
 |---|---|
 | `read` | A GET of the provider's API: repositories, files, issues, pull requests, checks. Not webhooks, keys, or CI secrets and variables |
 | `fetch_branch` | Fetches a branch into a checkout, which has no login of its own for private repositories |
-| `push_branch` | Pushes a commit from a checkout to a branch. Never the default branch, `main` or `master`, and never by force |
+| `create_repository` | Creates a private repository of the person's own |
+| `push_branch` | Pushes a commit from a checkout to a branch, never by force. Not to the default branch, `main` or `master` of a [protected repository](#protected-repositories) |
 | `open_pull_request`, `comment`, `open_issue`, `edit` | Work on pull requests and issues |
 | `ask_to_merge` | Sends the merge to the person's notices room, with the pull request's title, link and commit |
 
@@ -132,8 +133,19 @@ server logins.
 - push branches, and move forward those that exist, which starts the repository's CI for them;
 - open, change, comment on and close issues and pull requests in the person's name.
 
-It can't merge, push to a default branch, delete, publish, or change settings. Keep a repository's stable branch its default one:
-the service knows it by that.
+It can create private repositories, and push to the default branch of those of the person's own that aren't protected.
+It can't merge, force a push, delete, publish, or change settings.
+
+## Protected repositories
+
+Where a default branch is what something runs, it moves only by a merge the person approves. The fleet's own
+repository (`configRepository` in `fleet.nix`) is always protected. Name the others there too:
+
+```nix
+protectedRepositories = [ "owner/name" ];
+```
+
+The service tells a stable branch by its being the default one (or `main` or `master`), so keep it so.
 
 ## State, loss and recovery
 

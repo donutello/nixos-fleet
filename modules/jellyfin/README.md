@@ -254,7 +254,7 @@ The public name refuses the wizard's pages, because Jellyfin lets any visitor of
      Vaultwarden.
    - **Set up your media libraries** — add the two libraries from the table above, with the appropriate film or series
      content type. Use the importing host's configured `homelab.media.libraryRoot` value to locate their exact
-     folders.
+     folders. Leave **Enable real time monitoring** on for both, or a finished download stays unseen until a scan.
    - **Preferred Metadata Language** — choose the metadata language and country/region, then **Next**.
    - **Set up Remote Access** — keep **Allow remote connections to this server** enabled so connections relayed by
      nginx are accepted. This does not open Jellyfin's own port in the firewall.
