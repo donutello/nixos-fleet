@@ -54,6 +54,7 @@ def ask(tmp_path):
         line = json.dumps({"action": action, "provider": "forgejo", "repository": "person/thing", **values})
         return propose.answer(settings, tokens, line, io.BytesIO(bundle))
 
+    run.answer = lambda line, rest: propose.answer(settings, tokens, line, rest)
     yield run
     server.shutdown()
 
@@ -91,6 +92,13 @@ def test_the_default_branch_of_an_unprotected_repository_moves_only_forward(ask,
         assert "error" not in ask("push", packed, repository="person/own", branch="main")
     assert git(tmp_path / "forge/person/own.git", "rev-parse", "main") == commit
     assert "error" in ask("push", first, repository="person/own", branch="main")
+
+
+def test_a_refused_push_is_read_to_its_end_first(ask):
+    sent = io.BytesIO(b"x" * 3_000_000)
+    line = json.dumps({"action": "push", "provider": "forgejo", "repository": "person/thing", "branch": "main"})
+    assert "nobody pushes" in ask.answer(line, sent)["error"]
+    assert sent.read() == b""
 
 
 def test_a_new_repository_is_private(ask):

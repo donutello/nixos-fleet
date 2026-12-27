@@ -146,16 +146,17 @@ def fetch(provider, request, _):
 
 
 def push(provider, request, bundle):
-    record, _login = provider.own(request["repository"])
-    branch = branch_name(request)
-    # A protected repository's default branch is what something runs, so it moves only by a merge. Forges ignore case.
-    if record["full_name"].lower() in provider.protected and branch.lower() in KEPT | {record["default_branch"].lower()}:
-        raise Refused(f"nobody pushes to {branch} of {record['full_name']}: push another branch and open a pull request")
     with tempfile.TemporaryDirectory() as folder:
         packed = Path(folder, "bundle")
         with packed.open("wb") as file:
             while chunk := bundle.read(1 << 20):
                 file.write(chunk)
+        # Only now may it be refused: an answer given while the box is still sending reaches it as a broken pipe.
+        record, _login = provider.own(request["repository"])
+        branch = branch_name(request)
+        # A protected repository's default branch is what something runs, so it moves only by a merge. Forges ignore case.
+        if record["full_name"].lower() in provider.protected and branch.lower() in KEPT | {record["default_branch"].lower()}:
+            raise Refused(f"nobody pushes to {branch} of {record['full_name']}: push another branch and open a pull request")
         git = git_in(folder, provider)
         git("fetch", "--quiet", str(packed), "refs/heads/proposal:refs/heads/proposal")
         target = f"{provider.git}/{request['repository']}.git"
