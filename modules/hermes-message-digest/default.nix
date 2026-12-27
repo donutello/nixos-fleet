@@ -119,7 +119,7 @@ let
   hermesConfig =
     name: watch:
     (pkgs.formats.yaml { }).generate "hermes-message-digest-${name}.yaml" {
-      agent.reasoning_effort = "medium";
+      agent.reasoning_effort = "high";
       approvals.mode = "off";
       mcp_servers.inbox = {
         command = "${inboxPython}/bin/python";
