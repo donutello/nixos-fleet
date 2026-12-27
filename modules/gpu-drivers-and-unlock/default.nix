@@ -240,6 +240,10 @@ in
           config.hardware.nvidia.package
         ]
         ++ unlockPackages;
+        # The unlock goes on applying for some seconds after the driver has the card, and a check made meanwhile fails a
+        # good one. A card that is really wrong still fails every try, and then alerts.
+        startLimitBurst = 4;
+        startLimitIntervalSec = 3600;
         serviceConfig = {
           ExecStart = lib.escapeShellArgs (
             lib.optionals (gpuLock != null) [
@@ -251,6 +255,8 @@ in
           );
           Group = "cmp-check";
           RemainAfterExit = true;
+          Restart = "on-failure";
+          RestartSec = 30;
           TimeoutStartSec = "15min";
           Type = "oneshot";
           User = "cmp-check";
