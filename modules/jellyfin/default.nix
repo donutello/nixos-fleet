@@ -64,6 +64,24 @@ let
     </ServerConfiguration>
   '';
 
+  # The plugin writes its sign-in button only when somebody saves its settings page, so a new server is given it here,
+  # between the plugin's own markers, which lets a later save replace it.
+  brandingConfig = pkgs.writeText "jellyfin-branding.xml" ''
+    <?xml version="1.0" encoding="utf-8"?>
+    <BrandingOptions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+      <LoginDisclaimer>&lt;!-- oidc-sso-buttons:start --&gt;
+    &lt;div id="oidc-sso-buttons" class="readOnlyContent"&gt;
+      &lt;a class="raised button-submit block emby-button oidc-sso-btn" target="_self" href="/sso/OIDC/Start/kanidm"&gt;&lt;span&gt;Kanidm&lt;/span&gt;&lt;/a&gt;
+      &lt;a class="fieldDescription" target="_self" href="/sso/OIDC/QuickConnect/kanidm"&gt;Sign in a device with Kanidm (Quick Connect)&lt;/a&gt;
+    &lt;/div&gt;
+    &lt;!-- oidc-sso-buttons:end --&gt;</LoginDisclaimer>
+      <CustomCss>/* oidc-sso-buttons:start */
+    #loginPage .manualLoginForm, #loginPage .readOnlyContent .btnForgotPassword { display: none }
+    /* oidc-sso-buttons:end */</CustomCss>
+      <SplashscreenEnabled>false</SplashscreenEnabled>
+    </BrandingOptions>
+  '';
+
   pluginUpdateTaskConfig = pkgs.writeText "jellyfin-plugin-update-triggers.js" "[]\n";
 
   processorEncodingConfig = pkgs.writeText "jellyfin-encoding.xml" ''
@@ -269,6 +287,10 @@ in
 
           if [ ! -e ${lib.escapeShellArg "${jellyfin.configDir}/system.xml"} ]; then
             install -m 0640 ${systemConfig} ${lib.escapeShellArg "${jellyfin.configDir}/system.xml"}
+          fi
+
+          if [ ! -e ${lib.escapeShellArg "${jellyfin.configDir}/branding.xml"} ]; then
+            install -m 0640 ${brandingConfig} ${lib.escapeShellArg "${jellyfin.configDir}/branding.xml"}
           fi
 
           # The package lock is the only updater. Empty repositories and triggers stop catalogue fetches and automatic plugin installs without disabling metadata providers.
