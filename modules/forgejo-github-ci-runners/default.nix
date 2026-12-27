@@ -10,7 +10,8 @@
 let
   cfg = config.homelab.projectCi;
   containerName = "project-ci";
-  uidBase = 100000;
+  # A multiple of 65536, which nspawn demands before it takes ownership of a root's files.
+  uidBase = 131072;
   podmanSocket = "unix:///run/podman/podman.sock";
 
   githubRunners = lib.flatten (
