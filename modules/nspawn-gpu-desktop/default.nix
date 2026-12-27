@@ -216,6 +216,19 @@ in
         };
         unitConfig.StopWhenUnneeded = true;
       };
+
+      # What is plugged in while the desktop runs: the host hears of it, and the desktop's own network doesn't.
+      "desktop-hotplug-relay" = {
+        after = [ "container@${containerName}.service" ];
+        bindsTo = [ "container@${containerName}.service" ];
+        description = "Tell the desktop about newly plugged devices";
+        path = [ pkgs.systemd ];
+        script = ''
+          exec ${pkgs.python3}/bin/python3 ${./hotplug-relay.py} "$(machinectl show ${containerName} --property=Leader --value)"
+        '';
+        serviceConfig.Restart = "on-failure";
+        wantedBy = [ "container@${containerName}.service" ];
+      };
     };
   };
 }
