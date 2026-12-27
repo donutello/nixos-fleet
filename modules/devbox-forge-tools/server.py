@@ -97,8 +97,8 @@ def create_repository(provider: Provider, name: str) -> str:
     return send({"action": "create_repository", "provider": provider, "name": name})["link"]
 
 
-@tool("""Push a commit of a local repository to a branch of your person's repository. Never to the default branch, except the
-first push of an empty repository.
+@tool("""Push a commit of a local repository to a branch of your person's repository. A protected repository's default branch is
+refused: push another branch there.
 
 `folder` is the checkout, `commit` what to push (a branch, `HEAD`). A branch that is already there only moves forward. Then
 `open_pull_request`.""")

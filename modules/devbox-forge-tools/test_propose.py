@@ -22,7 +22,7 @@ class Forge(BaseHTTPRequestHandler):
             self.end_headers()
             return
         owner = self.path.split("/")[2] if self.path.startswith("/repos/") else ""
-        record = {"login": "person", "owner": {"login": owner}, "default_branch": "release-1", "number": 7, "html_url": "https://forge/7"}
+        record = {"login": "person", "owner": {"login": owner}, "default_branch": "release-1", "full_name": "/".join(self.path.split("/")[2:4]), "number": 7, "html_url": "https://forge/7"}
         self.send_response(200)
         self.end_headers()
         self.wfile.write(json.dumps(record).encode())
@@ -48,7 +48,7 @@ def ask(tmp_path):
     (tokens / "forgejo").write_text("very-secret\n")
     (tmp_path / "forge/person").mkdir(parents=True)
     git(tmp_path, "init", "-q", "--bare", "forge/person/thing.git")
-    settings = {"forgejo": {"api": f"http://127.0.0.1:{server.server_port}", "git": str(tmp_path / "forge")}}
+    settings = {"forgejo": {"api": f"http://127.0.0.1:{server.server_port}", "git": str(tmp_path / "forge"), "protected": ["Person/Thing"]}}
 
     def run(action, bundle=b"", **values):
         line = json.dumps({"action": action, "provider": "forgejo", "repository": "person/thing", **values})
@@ -83,12 +83,14 @@ def test_a_branch_is_pushed_and_moves_only_forward(ask, bundle, tmp_path):
     assert "error" in ask("push", first, branch="fix/a")
 
 
-def test_an_empty_repository_takes_its_first_push_and_no_second(ask, bundle, tmp_path):
-    first, commit = bundle("one")
-    assert "error" not in ask("push", first, branch="main")
-    assert git(tmp_path / "forge/person/thing.git", "rev-parse", "main") == commit
-    second, _ = bundle("two")
-    assert "nobody pushes" in ask("push", second, branch="main")["error"]
+def test_the_default_branch_of_an_unprotected_repository_moves_only_forward(ask, bundle, tmp_path):
+    git(tmp_path, "init", "-q", "--bare", "forge/person/own.git")
+    first, _ = bundle("one")
+    second, commit = bundle("two")
+    for packed in (first, second):
+        assert "error" not in ask("push", packed, repository="person/own", branch="main")
+    assert git(tmp_path / "forge/person/own.git", "rev-parse", "main") == commit
+    assert "error" in ask("push", first, repository="person/own", branch="main")
 
 
 def test_a_new_repository_is_private(ask):

@@ -9,6 +9,14 @@
 
 let
   people = lib.attrNames fleet.people;
+  # OWNER/NAME of the repositories whose default branch agents don't push to. The machines' own is always one of them.
+  protected =
+    lib.optional (fleet ? configRepository) (
+      lib.concatStringsSep "/" (
+        lib.takeEnd 2 (lib.splitString "/" (lib.removeSuffix ".git" fleet.configRepository.url))
+      )
+    )
+    ++ fleet.protectedRepositories or [ ];
   forgeUrl = "https://git.${fleet.domain}";
 
   # Request APIs accept a token for one call; using the CLIs here would create durable root logins on the server.
@@ -338,10 +346,12 @@ let
       forgejo = {
         api = "${forgeUrl}/api/v1";
         git = forgeUrl;
+        inherit protected;
       };
       github = {
         api = "https://api.github.com";
         git = "https://github.com";
+        inherit protected;
       };
     }
   );

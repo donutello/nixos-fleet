@@ -1,7 +1,7 @@
 """Works on a person's repositories for the agents in their box: reads, fetches, pushes a branch, opens a pull request, comments.
 
 One request per connection, on standard input and output: a line of JSON, for a push followed by a git bundle. The tokens
-stay with this service. It writes to a default branch only while the repository is empty, and never merges: that takes an approval.
+stay with this service. It never writes to the default branch of a protected repository and never merges: that takes an approval.
 """
 
 import json
@@ -43,6 +43,7 @@ OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), WithoutTok
 class Provider:
     def __init__(self, name, settings, token):
         self.name, self.api, self.git, self.token = name, settings["api"], settings["git"], token
+        self.protected = {repository.lower() for repository in settings["protected"]}
 
     def call(self, method, path, body=None):
         request = urllib.request.Request(
@@ -147,7 +148,9 @@ def fetch(provider, request, _):
 def push(provider, request, bundle):
     record, _login = provider.own(request["repository"])
     branch = branch_name(request)
-    kept = branch.lower() in KEPT | {record["default_branch"].lower()}
+    # A protected repository's default branch is what something runs, so it moves only by a merge. Forges ignore case.
+    if record["full_name"].lower() in provider.protected and branch.lower() in KEPT | {record["default_branch"].lower()}:
+        raise Refused(f"nobody pushes to {branch} of {record['full_name']}: push another branch and open a pull request")
     with tempfile.TemporaryDirectory() as folder:
         packed = Path(folder, "bundle")
         with packed.open("wb") as file:
@@ -156,9 +159,6 @@ def push(provider, request, bundle):
         git = git_in(folder, provider)
         git("fetch", "--quiet", str(packed), "refs/heads/proposal:refs/heads/proposal")
         target = f"{provider.git}/{request['repository']}.git"
-        # A repository without a single branch or tag has nothing to overwrite, and no pull request can be its first.
-        if kept and git("ls-remote", target).strip():
-            raise Refused(f"nobody pushes to {branch}: push another branch and open a pull request")
         return {"text": git("push", target, f"refs/heads/proposal:refs/heads/{branch}")}
 
 
