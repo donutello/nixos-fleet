@@ -14,6 +14,11 @@ to a box, unless the agents are meant to have it.
 
 Their general-purpose subagents, private memories and Codex's multi-agent features stay off, by settings the box manages.
 
+One of these a person can turn on for their own box: Claude Code's subagents, with `claudeCodeSubagents = true;` in their
+`fleet.people` entry. Such a subagent waits for no place in the box's queue and uses up its person's own Claude plan, so
+the rules leave it to projects whose own instructions ask for it. A project picks the subagents' model in its
+`.claude/settings.json`: `CLAUDE_CODE_SUBAGENT_MODEL` and, to hold every subagent to it, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`.
+
 `~/.agents/me.md` steers every agent in every project, so a new line still waits for its person's approval. For Claude
 Code and Codex that is a rule, not a wall.
 
@@ -38,7 +43,8 @@ Use `delegate` for the one supported handoff path. A delegated task is a small, 
 capacity like any other session and returns its check command and output as evidence. A delegated task cannot delegate
 again.
 
-Do not enable the agents' general-purpose built-in subagents or add another handoff mechanism.
+Do not enable the agents' general-purpose built-in subagents or add another handoff mechanism. Claude Code's, where a
+person turned them on, are the exception above.
 
 ## Where a lesson belongs
 
@@ -82,7 +88,8 @@ agent-runtime-check
 
 The check fails rather than merely printing a warning. It verifies:
 
-- the managed settings: unrestricted Claude Code and Codex, no private memories, no general-purpose subagents;
+- the managed settings: unrestricted Claude Code and Codex, no private memories, no general-purpose subagents except
+  Claude Code's for a person who turned them on;
 - Claude Code's managed-settings source;
 - Codex's enforcement against a deliberate project override;
 - opencode's managed configuration;

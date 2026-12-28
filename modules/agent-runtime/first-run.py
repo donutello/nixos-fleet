@@ -99,7 +99,10 @@ def check_managed_files(configuration):
     claude = read_json("/etc/claude-code/managed-settings.json")
     require(claude.get("autoMemoryEnabled") is False, "Claude private memory is enabled")
     require(claude["env"].get("CLAUDE_CODE_DISABLE_AUTO_MEMORY") == "1", "Claude memory override is absent")
-    require(claude["permissions"].get("deny") == ["Agent", "Task"], "Claude subagents are not denied")
+    require(
+        claude["permissions"].get("deny") == configuration["deniedClaudeTools"],
+        "Claude's denied tools are not the ones this box sets",
+    )
     require(claude["permissions"].get("defaultMode") == "bypassPermissions", "Claude would ask before it acts")
     require(claude["sandbox"].get("enabled") is False, "Claude's sandbox is on")
 
