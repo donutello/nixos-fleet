@@ -20,6 +20,7 @@ let
   serviceOrigin = name: "https://${name}.${fleet.domain}";
   providerName = "kanidm";
   serviceAccountName = "devbox-sites-login-provisioner";
+  twoFactorGroup = "two-factor-required";
 
   homeAssistantClients = lib.listToAttrs (
     map (
@@ -182,18 +183,22 @@ let
     }) confidentialClientNames
   );
 
-  provisionedGroups = lib.listToAttrs (
-    lib.concatMap (name: [
-      {
-        name = "${name}-admins";
-        value.overwriteMembers = false;
-      }
-      {
-        name = "${name}-users";
-        value.overwriteMembers = false;
-      }
-    ]) (builtins.attrNames clients)
-  );
+  provisionedGroups =
+    lib.listToAttrs (
+      lib.concatMap (name: [
+        {
+          name = "${name}-admins";
+          value.overwriteMembers = false;
+        }
+        {
+          name = "${name}-users";
+          value.overwriteMembers = false;
+        }
+      ]) (builtins.attrNames clients)
+    )
+    // {
+      ${twoFactorGroup}.members = map (name: "${name}-admins") (builtins.attrNames clients);
+    };
 
   oauth2Client =
     name: client:
@@ -238,7 +243,10 @@ let
       export HOME
 
       KANIDM_PASSWORD="$(cat "${config.age.secrets.login-idm-admin.path}")" kanidm login --name idm_admin
-      kanidm group account-policy credential-type-minimum idm_all_persons mfa --name idm_admin
+      # The strictest policy among a person's groups applies, so the admins' has to stand before everyone's is loosened.
+      kanidm group account-policy enable "${twoFactorGroup}" --name idm_admin
+      kanidm group account-policy credential-type-minimum "${twoFactorGroup}" mfa --name idm_admin
+      kanidm group account-policy credential-type-minimum idm_all_persons any --name idm_admin
 
       # `get` succeeds for an account that doesn't exist, and prints nothing about it.
       if ! kanidm service-account get "${serviceAccountName}" --name idm_admin |
