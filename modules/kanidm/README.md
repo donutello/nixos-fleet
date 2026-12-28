@@ -67,18 +67,28 @@ kanidm group list-members "${client}-users" --name idm_admin
 A service administrator belongs to **both** groups. The users group grants access and releases the client's scopes;
 the admins group identifies their administrative role to the service.
 
+Every admins group is in `two-factor-required`, so an administrator needs two factors. Kanidm checks that when a
+credential is enrolled, not at each sign-in: someone who already has only a password keeps signing in with it. Before
+adding such a person to an admins group, look at what they have, and let them enrol a passkey or one-time codes first:
+
+```sh
+kanidm person credential status "$person" --name idm_admin
+```
+
+Then add them:
+
 ```sh
 kanidm group add-members "${client}-admins" "$person" --name idm_admin
 kanidm group list-members "${client}-admins" --name idm_admin
 ```
 
-## Enrol a passkey or password and one-time codes
+## Enrol a passkey or a password
 
-The account policy requires multifactor authentication. A person may enrol either:
+A person may enrol:
 
-- a passkey, which is the preferred credential; or
-- a password and a TOTP authenticator. A password alone does not satisfy the policy. At sign-in Kanidm asks for the
-  current one-time code before the password.
+- a passkey, which is the preferred credential;
+- a password and a TOTP authenticator. At sign-in Kanidm asks for the current one-time code before the password; or
+- a password alone, unless they administer a service: the policy on `two-factor-required` refuses it.
 
 Create a one-time credential-reset link for both initial enrolment and later credential recovery:
 
@@ -86,9 +96,10 @@ Create a one-time credential-reset link for both initial enrolment and later cre
 kanidm person credential create-reset-token "$person" --name idm_admin
 ```
 
-The command prints a QR code, a reset URL and the equivalent `use-reset-token` command. Send the URL to the person
-over a private channel whose recipient has been verified; do not post it in a shared room or copy it into logs. The
-person opens it in a browser and follows the enrolment flow for a passkey or for a password plus TOTP.
+The command prints a QR code, a reset URL and the equivalent `use-reset-token` command. On this host the QR code and the
+URL name the local server: replace `https://localhost:8443` in the URL with Kanidm's public origin, and don't pass on
+the QR code. Send the URL to the person over a private channel whose recipient has been verified; do not post it in a
+shared room or copy it into logs. The person opens it in a browser and follows the enrolment flow.
 
 The token works once and is invalidated when the reset is committed. It is valid for one hour by default. An
 administrator can request a different lifetime with `--ttl <seconds>`, up to the upstream maximum of twenty-four
