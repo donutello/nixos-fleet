@@ -51,7 +51,8 @@ let
     managed settings or opencode's jail changed since it last passed; then it checks them and claude-mem. Report a
     failure rather than claiming that those settings or memory work.
 
-    Do not enable the agents' built-in subagents, private memories or approval prompts.
+    Do not enable the agents' built-in subagents, private memories or approval prompts. Where Claude Code has its
+    subagents, their person turned them on: use them only in a project whose own instructions say so.
   '';
 
   containerModule =
@@ -65,6 +66,12 @@ let
       claudeProgram = lib.getExe (builtins.elemAt agentPackages 0);
       codexProgram = lib.getExe (builtins.elemAt agentPackages 1);
       opencodeProgram = lib.getExe (builtins.elemAt agentPackages 2);
+
+      # They work outside the box's queue and at the expense of their person's own plan, so each person decides.
+      deniedClaudeTools = lib.optionals (!(fleet.people.${person}.claudeCodeSubagents or false)) [
+        "Agent"
+        "Task"
+      ];
 
       statePaths = [
         "${home}/.cache"
@@ -93,6 +100,7 @@ let
             python = "${pkgs.python3}/bin/python3";
           };
           inherit
+            deniedClaudeTools
             home
             personalFile
             statePaths
@@ -163,10 +171,7 @@ let
                   lib.attrNames config.homelab.mcp ++ [ "plugin_claude-mem_mcp-search" ]
                 );
                 defaultMode = "bypassPermissions";
-                deny = [
-                  "Agent"
-                  "Task"
-                ];
+                deny = deniedClaudeTools;
                 disableAutoMode = "disable";
               };
               sandbox.enabled = false;

@@ -203,7 +203,8 @@ and file context are not injected into session starts, prompts or file reads.
 Use `delegate`, as the `hand-off-task` skill says, for every handoff to another agent. The agents' built-in subagents are off in
 managed configuration that a project cannot override:
 
-- Claude Code denies both `Agent` and the older `Task` tool.
+- Claude Code denies both `Agent` and the older `Task` tool, unless its person's `fleet.people` entry sets
+  `claudeCodeSubagents = true;`.
 - Codex's requirements pin its multi-agent features off.
 - opencode denies its `task` tool.
 

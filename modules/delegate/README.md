@@ -2,7 +2,9 @@
 
 `delegate` hands small tasks to fresh sessions of the local model, waits, and writes each answer beside its brief. It is the one
 way an agent hands work to another session: the agents' built-in subagents are off, so all of it goes through the box's
-queue and is counted there. A session that was handed a task can't hand it on; the command refuses.
+queue and is counted there. Only Claude Code's can be turned on, person by person
+([agent-runtime](../agent-runtime/README.md#what-the-agents-may-do)). A session that was handed a task can't hand it on;
+the command refuses.
 
 When to hand something off, and how to write a good brief, is in the `hand-off-task` skill. This page is about the command.
 
