@@ -29,10 +29,13 @@ Inter for text, JetBrains Mono for code, a light and a dark theme that follow th
 - Pick the form by the data's job before any colour: magnitude → bars, change over time → lines, one thing that
   matters → emphasis (it in `--viz-1`, the rest `--viz-other`), above/below a baseline → diverging (`--viz-neg`,
   `--viz-pos`), a grid of amounts → heatmap (`--viz-seq-1…7`, one hue, darker is more).
+- A grid of amounts drawn as a table gets `table-layout: fixed`, so its columns are equal. Where people compare the
+  amounts, draw each as a bar as long as its value instead of a coloured square.
 - Series take `--viz-1…8` in that order, never cycled; past eight, fold into "Other". Scatter, bubble and small
   multiples use the first three only.
 - One y-axis, never two. A legend for two or more series, direct labels up to four; text in text colours, never a
   series colour; a label inside a fill is white, or near-black on a light fill.
+- In a card narrower than its table, put the numbers on the chart and link to one full table at the page's width.
 - Light slots 3-5 sit under 3:1 on the page, so every chart carries visible labels or its table.
 - Values and call-outs show on hover, tap or keyboard focus (`.mark` with its `data-tip`), and the other marks step
   back; at rest a chart shows only its marks, axes and which series is which, and the caption says the point.

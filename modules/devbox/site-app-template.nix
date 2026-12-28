@@ -23,6 +23,8 @@ let
   uvicornConstraint = ">=0.57";
   # pinned: https://hub.docker.com/_/python
   pythonImage = "docker.io/library/python:3.14-slim";
+  # The devbox builds with the version the server runs, or compiled libraries in vendor/ don't load there.
+  pythonVersion = builtins.head (builtins.match ".*:([0-9.]+)-slim" pythonImage);
   # pinned: https://hub.docker.com/_/node
   nodeImage = "docker.io/library/node:24-slim";
   # pinned: https://github.com/astral-sh/uv/releases
@@ -149,6 +151,10 @@ in
         openapi.json
         src/api/schema.ts
         vendor/
+      '';
+
+      ".python-version" = ''
+        ${pythonVersion}
       '';
 
       "AGENTS.md" = ''

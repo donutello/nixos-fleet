@@ -127,7 +127,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .index a .done { margin-left: auto; color: var(--ok); font-weight: 700; }
 .index a .tag { margin-left: auto; }
 .index .label { padding: var(--space-4) 10px var(--space-1); }
-main { min-width: 0; display: grid; gap: var(--space-6); align-content: start; }
+main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-content: start; }
 @media (max-width: 860px) {
   .shell { grid-template-columns: 1fr; gap: var(--space-5); }
   .index { position: static; max-height: none; display: flex; flex-wrap: wrap; gap: 4px; }
@@ -283,7 +283,7 @@ ins { background: var(--ok-weak); color: inherit; text-decoration: none; border-
   border-radius: var(--radius); color: var(--muted); display: grid; gap: var(--space-2); justify-items: center; }
 
 /* A chart or diagram: drawn on a card's surface, a claim as its caption, its data one click away as a table. */
-.viz { display: grid; gap: var(--space-2); margin: 0; min-width: 0; }
+.viz { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; min-width: 0; }
 .viz svg { width: 100%; height: auto; max-width: 100%; overflow: visible; font: 12px/1 var(--font); }
 .viz svg text { fill: var(--muted); }
 .viz svg .ink { fill: var(--text); }
