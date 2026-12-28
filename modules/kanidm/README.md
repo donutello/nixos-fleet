@@ -96,9 +96,10 @@ Create a one-time credential-reset link for both initial enrolment and later cre
 kanidm person credential create-reset-token "$person" --name idm_admin
 ```
 
-The command prints a QR code, a reset URL and the equivalent `use-reset-token` command. Send the URL to the person
-over a private channel whose recipient has been verified; do not post it in a shared room or copy it into logs. The
-person opens it in a browser and follows the enrolment flow.
+The command prints a QR code, a reset URL and the equivalent `use-reset-token` command. On this host the QR code and the
+URL name the local server: replace `https://localhost:8443` in the URL with Kanidm's public origin, and don't pass on
+the QR code. Send the URL to the person over a private channel whose recipient has been verified; do not post it in a
+shared room or copy it into logs. The person opens it in a browser and follows the enrolment flow.
 
 The token works once and is invalidated when the reset is committed. It is valid for one hour by default. An
 administrator can request a different lifetime with `--ttl <seconds>`, up to the upstream maximum of twenty-four
