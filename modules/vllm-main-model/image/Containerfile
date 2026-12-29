@@ -13,3 +13,8 @@ RUN uv pip install --system --break-system-packages 'mistral-common[image]==2.0.
 RUN set -e; mkdir /tmp/h; cd /tmp/h; apt-get update -qq; apt-get download -qq libcusparse-dev-13-2 libcusolver-dev-13-2; \
     for d in *.deb; do dpkg-deb -x "$d" x; done; find x -name 'cusparse*.h' -o -name 'cusolver*.h' | xargs -I{} cp {} /usr/local/cuda/include/; \
     cd /; rm -r /tmp/h; rm -rf /var/lib/apt/lists/*
+# vLLM #75718: without the copy the drafting layer changes its own shortcut, and fewer drafted tokens are accepted.
+RUN set -e; f=$(python3 -c 'import importlib.util as u; print(u.find_spec("vllm").submodule_search_locations[0])')/models/mistral/mistral_large5/nvidia/mtp.py; \
+    old='shortcut_in = residual if self.has_shortcut else None'; \
+    test "$(grep -cF "$old" "$f")" = 1; \
+    sed -i 's/shortcut_in = residual if self.has_shortcut else None/shortcut_in = residual.clone() if self.has_shortcut else None/' "$f"
