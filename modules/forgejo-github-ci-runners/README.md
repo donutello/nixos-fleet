@@ -248,14 +248,25 @@ Each job runs in a new Podman container, which is removed when the job ends.
 
 ### Forgejo jobs
 
-Forgejo labels can select only the configured `docker://` images. Host execution is disabled, outer-container mounts
-requested by a workflow are rejected, and privileged containers are disabled. Each job consequently starts in a new
-Podman container with its checkout and image contents, without arbitrary outer-container files.
+Forgejo labels can select only the configured `docker://` images. Host execution and privileged containers are disabled.
+Each job starts in a new Podman container with its checkout, its image's contents and two mounts from the host: the Nix
+store, read-only, at `/host/nix/store`, and the Nix daemon's socket in `/host-daemon`. A workflow can ask for no mount
+of any other source.
+
+The mounts let a check reuse what the host already has:
+
+```sh
+nix flake check --store 'unix:///host-daemon/socket?root=/host'
+```
+
+So a job's builds can run in the host's daemon, as an untrusted user, **outside the CI container's `cpuQuota` and
+`memoryMax`**. A job can read the whole store, and what it adds stays there until garbage collection.
 
 ### Shared limits and network access
 
 The outer container has a private network and user namespace. `cpuQuota` and `memoryMax` limit all its runners, job
-containers, image processes and caches together; they are not independent per-job allowances. The container shares
+containers, image processes and caches together; they are not independent per-job allowances, and they don't cover
+builds in the host's Nix daemon. The container shares
 the host's kernel, so repository scoping and fork approval remain necessary even with these restrictions.
 
 Outbound traffic is routed through the configured external interface with NAT. There is **no per-job network egress
