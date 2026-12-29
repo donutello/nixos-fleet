@@ -63,6 +63,9 @@ class Chrome:
 def searched_twice(monkeypatch, chrome):
     notices = []
 
+    async def nothing():
+        pass
+
     async def on_screen(engine):
         chrome.looks += 1
         if chrome.looks == chrome.solved_at:
@@ -85,6 +88,8 @@ def searched_twice(monkeypatch, chrome):
 
     monkeypatch.setattr(server, "Tab", chrome.tab())
     monkeypatch.setattr(server, "captcha_on_screen", on_screen)
+    monkeypatch.setattr(server, "close_solved_tabs", nothing)
+    monkeypatch.setattr(server, "HELD", set())
     monkeypatch.setattr(server, "captcha_notice", notice)
     monkeypatch.setattr(server, "chat_json", plan)
     monkeypatch.setattr(server, "ENGINE_GAP", (0.0, 0.0))
@@ -118,6 +123,36 @@ def test_one_captcha_stays_open_and_is_told_while_the_other_engine_answers(monke
     assert notices == [["google"]]
     assert "told" in first and server.WAIT not in first
     assert "told" not in second
+
+
+def test_only_a_solved_captcha_tab_is_closed(monkeypatch):
+    tabs = [
+        {"id": "solved", "url": "https://ya.ru/search/?text=q"},
+        {"id": "waiting", "url": "https://ya.ru/showcaptcha"},
+        {"id": "theirs", "url": "https://example.org/"},
+    ]
+    closed = []
+
+    class Client:
+        def __init__(self, **_):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            pass
+
+        async def get(self, url):
+            if "/json/close/" in url:
+                closed.append(url.rsplit("/", 1)[1])
+            return server.httpx.Response(200, json=tabs, request=server.httpx.Request("GET", url))
+
+    monkeypatch.setattr(server.httpx, "AsyncClient", Client)
+    monkeypatch.setattr(server, "HELD", {"solved", "waiting", "gone"})
+    asyncio.run(server.close_solved_tabs())
+    assert closed == ["solved"]
+    assert server.HELD == {"waiting"}
 
 
 def test_a_blocked_search_waits_and_goes_on_once_the_captcha_is_solved(monkeypatch):
