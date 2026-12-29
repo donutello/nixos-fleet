@@ -12,6 +12,7 @@
     modules.bcachefs-tpm-unlock
     modules.devbox-sites-login
     modules.mcp-drive-browser
+    modules.mcp-file-ticket
     modules.mcp-find-passages
     modules.mcp-look-at-pictures
     modules.mcp-look-at-servers
