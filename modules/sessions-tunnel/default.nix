@@ -30,6 +30,12 @@ let
         esac
       '';
 
+  forwards = lib.concatStringsSep " " (
+    lib.mapAttrsToList (
+      local: remote: "-L 127.0.0.1:${local}:127.0.0.1:${toString remote}"
+    ) cfg.forwards
+  );
+
   connect = pkgs.writeShellScript "sessions-tunnel" ''
     person=$1 key=$2
     ${destination}
@@ -37,10 +43,16 @@ let
     exec ${config.programs.ssh.package}/bin/ssh -N -i "$key" -p "$port" \
       -o BatchMode=yes -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new \
       -o HostKeyAlias="box-$person" -o ServerAliveInterval=25 -o ServerAliveCountMax=3 \
-      -L 127.0.0.1:13773:127.0.0.1:3773 "$person@$endpoint"
+      -L 127.0.0.1:13773:127.0.0.1:3773 ${forwards} "$person@$endpoint"
   '';
 in
 {
+  options.homelab.sessionsTunnel.forwards = lib.mkOption {
+    default = { };
+    description = "Further ports of the box to bring to this machine's loopback: the local port, then the box's.";
+    type = lib.types.attrsOf lib.types.port;
+  };
+
   options.homelab.sessionsTunnel.via = lib.mkOption {
     default = null;
     description = ''

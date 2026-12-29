@@ -57,6 +57,7 @@ in
   imports = [
     ./desktop.nix
     ../modules/agent-programs.nix
+    ../modules/desktop-models
     ../modules/sessions-tunnel
   ];
 
