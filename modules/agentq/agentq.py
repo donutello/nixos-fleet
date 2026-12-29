@@ -43,6 +43,20 @@ def write_json(path, value):
     tickets.save_json(path, value)
 
 
+# The tool servers a handed-off session takes from its project: the web, and none that reaches a server or the forge.
+WEB_TOOLS = ("drive-browser", "search-web")
+
+
+def web_tools(project):
+    """The project's selected web tool servers, for a session that starts outside it."""
+    servers = read_json(project / "opencode.json", {}).get("mcp", {}).get("servers", {})
+    return {
+        name: servers[name]
+        for name in WEB_TOOLS
+        if name in servers and not servers[name].get("disabled")
+    }
+
+
 def load_boxq(path):
     specification = importlib.util.spec_from_file_location("agentq_boxq", path)
     if specification is None or specification.loader is None:
@@ -453,19 +467,19 @@ Check:
                 command.extend(["resume", session_id])
             environment["AGENTQ_API_KEY"] = token
         else:
-            write_json(
-                work / "opencode.json",
-                {
-                    "providers": {
-                        "agentq": {
-                            "env": ["AGENTQ_API_KEY"],
-                            "models": {model: {"name": model}},
-                            "package": "@opencode/ai/providers/openai-compatible",
-                            "settings": {"baseURL": grant["api_base"]},
-                        }
+            settings = {
+                "providers": {
+                    "agentq": {
+                        "env": ["AGENTQ_API_KEY"],
+                        "models": {model: {"name": model}},
+                        "package": "@opencode/ai/providers/openai-compatible",
+                        "settings": {"baseURL": grant["api_base"]},
                     }
-                },
-            )
+                }
+            }
+            if servers := web_tools(self.project):
+                settings["mcp"] = {"servers": servers}
+            write_json(work / "opencode.json", settings)
             command = [
                 self.launcher(agent),
                 "run",

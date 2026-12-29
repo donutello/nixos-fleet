@@ -54,6 +54,9 @@ Rename ...
 
 Every brief is read before the first is sent, so a fault in one stops the command with nothing running.
 
+A session of the local model also gets the project's web search and browser, where the project selects them. It gets none
+of the other tool servers.
+
 ## The answer
 
 `first.md` gets `first.answer.md`. Its last line marks the brief it answers, so a second run sends only briefs that have no

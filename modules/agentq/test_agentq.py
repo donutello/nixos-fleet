@@ -164,5 +164,29 @@ class Tickets(unittest.TestCase):
         self.assertIn(f"deps: [{first}]", (self.workspace / "tickets" / f"{second}.md").read_text())
 
 
+class WebTools(unittest.TestCase):
+    def test_a_session_gets_the_selected_web_servers_and_no_others(self):
+        sys.path.insert(0, str(HERE))
+        import agentq
+
+        with tempfile.TemporaryDirectory() as folder:
+            project = Path(folder)
+            (project / "opencode.json").write_text(
+                json.dumps(
+                    {
+                        "mcp": {
+                            "servers": {
+                                "drive-browser": {"disabled": False},
+                                "search-web": {"disabled": True},
+                                "propose-changes": {"disabled": False},
+                            }
+                        }
+                    }
+                )
+            )
+            self.assertEqual(list(agentq.web_tools(project)), ["drive-browser"])
+            self.assertEqual(agentq.web_tools(project / "nowhere"), {})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -92,7 +92,8 @@ def prompt(request):
 
 ---
 
-{seen} Change nothing, look at nothing outside that folder and hand nothing on. Nobody can answer you while you work.
+{seen} Change nothing, read no files outside that folder and hand nothing on. If you have web tools, use them as the
+question needs. Nobody can answer you while you work.
 
 Your last message is the whole answer; nothing else you write is passed on.{words}
 Quote each line you rest on as `path:line: text`, on a line of its own, with the text exactly as it stands there: a program
