@@ -27,6 +27,21 @@ let
     '';
   };
 
+  # ssh tries no key called git_<person> on its own. Where the network lets no SSH out, the forge is reached through the
+  # person's box, over the same way as its sessions.
+  via = config.homelab.sessionsTunnel.via;
+  forgeLogin = ''
+    Host ${forgeHost}
+      IdentityFile ~/.ssh/git_%u_ed25519
+      IdentityFile ~/.ssh/id_ed25519
+    ${lib.optionalString (via != null) ''
+      # The box takes its own key or the person's fleet key, whichever this machine has.
+        ProxyCommand ssh -i ~/.ssh/devbox_''${USER}_ed25519 -i ~/.ssh/''${USER}_ed25519 -p ${toString via.port} -o HostKeyAlias=box-''${USER} -o StrictHostKeyChecking=accept-new -W %h:%p ''${USER}@${via.host}
+    ''}
+    # Lines that other modules add after these are for every host again.
+    Host *
+  '';
+
   # A home without its work keys yet must still log in cleanly.
   loadLoginKeys = pkgs.writeShellScript "load-login-keys" ''
     status=0
@@ -71,8 +86,9 @@ in
       wordcraft
     ]);
 
-  programs.ssh.knownHosts = lib.optionalAttrs (repository != null) {
-    ${forgeHost}.publicKey = repository.hostKey;
+  programs.ssh = lib.optionalAttrs (repository != null) {
+    extraConfig = forgeLogin;
+    knownHosts.${forgeHost}.publicKey = repository.hostKey;
   };
 
   # Keep the editor's unfree licence exception from extending to every other package; a list merges with
