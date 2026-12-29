@@ -175,6 +175,22 @@ class Tickets(unittest.TestCase):
             os.kill(int(started.read_text()), 0)
         self.assertFalse((questions / "question-1.result.json").exists())
 
+    def test_a_question_cut_off_by_a_restart_goes_on_in_its_session(self):
+        questions = self.workspace / "agentq" / "questions"
+        questions.mkdir(parents=True)
+        (questions / "question-1.json").write_text(
+            json.dumps({"sees": ["spec.md"], "brief": "?", "answer": [], "priority": 2, "asked": 0, "role": "r"})
+        )
+        work = self.root / "workspace" / ".questions" / "question-1"
+        (work / "material" / ".agentq").mkdir(parents=True)
+        (work / "original").mkdir()
+        (work / "material" / "notes").write_text("found so far")
+        (work / "reply-1.log").write_text(json.dumps({"type": "step_start", "sessionID": "cut"}) + "\n")
+        self.agentq("run", "--once", steps=["test -f notes"])
+        self.assertIn("--session cut", (self.root / "steps" / "arguments-0").read_text())
+        self.assertIn("cut off", self.prompt(0))
+        self.assertIn("did step 0", json.loads((questions / "question-1.result.json").read_text())["answer"])
+
     def test_dependencies_pass_between_both_programs(self):
         first, second = self.ticket("true"), self.ticket("true")
         self.tk("dep", second, first)
