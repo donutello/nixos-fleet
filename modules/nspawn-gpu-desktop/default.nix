@@ -108,6 +108,9 @@ in
       ];
     };
 
+    # Steam makes the pad a game sees through uinput. The guest's user needs the same group, which has one fixed number.
+    hardware.uinput.enable = lib.mkIf run true;
+
     # A game opens its pad itself, and the server's grant to whoever sits at it doesn't reach the container's user.
     services.udev.extraRules = lib.mkIf run ''
       SUBSYSTEM=="input", ENV{ID_INPUT_JOYSTICK}=="1", MODE="0666"
