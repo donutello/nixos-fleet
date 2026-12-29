@@ -755,9 +755,14 @@ in
     systemd = {
       services = {
         dex = {
-          after = [ "dex-login-environment.service" ];
+          # Dex looks its connectors up as it starts and stays up without the ones it can't resolve.
+          after = [
+            "dex-login-environment.service"
+            "network-online.target"
+          ];
           requires = [ "dex-login-environment.service" ];
           serviceConfig.StateDirectory = "dex";
+          wants = [ "network-online.target" ];
         };
         dex-login-environment = {
           description = "Assemble Dex connector credentials without placing them in the Nix store";
