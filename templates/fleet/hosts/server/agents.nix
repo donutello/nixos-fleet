@@ -22,6 +22,7 @@ let
     {
       imports = [
         modules.mcp-drive-browser
+        modules.mcp-file-ticket
         modules.mcp-find-passages
         modules.mcp-look-at-pictures
         modules.mcp-look-at-servers

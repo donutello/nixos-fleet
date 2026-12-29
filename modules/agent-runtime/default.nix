@@ -223,6 +223,10 @@ let
           "opencode/opencode.json".text = lib.mkForce (
             builtins.toJSON {
               experimental.home_memory = false;
+              mcp.servers = lib.mapAttrs (_: server: {
+                command = [ server.stdio.command ];
+                type = "local";
+              }) (lib.filterAttrs (_: server: server.everywhere) config.homelab.mcp);
               model = "llm/${mainModel.model}";
               permissions = [
                 {

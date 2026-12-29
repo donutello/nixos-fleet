@@ -41,7 +41,8 @@ neighbouring session.
 
 Box rules reach an agent through a workspace's `AGENTS.md`, which is rebuilt when a shell visits the workspace. What
 must reach every new session goes in `homelab.devbox.systemInstructions` instead: Claude gets it as its managed memory
-and Codex as its developer instructions. opencode, which mostly runs handed-off tasks, doesn't get it.
+and Codex as its developer instructions. opencode doesn't get it; what it must know comes with its tools, and a tool
+server marked `everywhere` is in its managed settings.
 
 ## Handing work off
 
