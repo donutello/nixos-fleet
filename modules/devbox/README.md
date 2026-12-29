@@ -308,6 +308,9 @@ The browser page is `https://sessions-PERSON.FLEET_DOMAIN`. It takes the same Ka
 whoever may open that one may open this one, and admits only PERSON. **Sign in first, then open the pairing link**: a
 sign-in can drop the token from the link. The phone apps can't pass the sign-in, so on a phone use the browser.
 
+A phone can install the page as an app from its browser's menu. For that the app's manifest and icons, and nothing
+else, are served without the sign-in.
+
 On a permitted network the direct server URL is:
 
 ```text
