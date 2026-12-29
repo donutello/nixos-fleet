@@ -31,6 +31,10 @@ class RunError(Exception):
     pass
 
 
+class Withdrawn(Exception):
+    pass
+
+
 class ReplanRequired(RunError):
     pass
 
@@ -413,7 +417,7 @@ Check:
             )
         return result
 
-    def session(self, agent, grant, work, prompt, log, session_id=None):
+    def session(self, agent, grant, work, prompt, log, session_id=None, withdrawn=lambda: False):
         token = ""
         if grant.get("token_path"):
             try:
@@ -506,7 +510,16 @@ Check:
                 text=True,
             )
             try:
-                process.communicate(prompt)
+                pending = prompt
+                while True:
+                    try:
+                        process.communicate(pending, timeout=1)
+                        break
+                    except subprocess.TimeoutExpired:
+                        # A later call keeps sending what the first one was given.
+                        pending = None
+                        if withdrawn():
+                            raise Withdrawn from None
             except BaseException:
                 process.terminate()
                 try:
@@ -1219,6 +1232,11 @@ def work_question(configuration, workspace, identifier):
     boxq = load_boxq(configuration["boxqModule"])
     worker = f"agentq-{identifier}"
     client = boxq.Client(runner.project.name, worker)
+
+    def withdrawn():
+        # Whoever asked takes the question back by removing its request.
+        return not request_path.exists()
+
     try:
         shutil.rmtree(work, ignore_errors=True)
         material = work / "material"
@@ -1239,13 +1257,16 @@ def work_question(configuration, workspace, identifier):
         grant = None
         while grant is None:
             grant = client.want([offer], wait=60)
+            if withdrawn():
+                raise Withdrawn
         agent = runner.store.configuration.get("roleAgents", {}).get(request["role"]) or "opencode"
         prompt = questions.prompt(request)
         session_id = None
         broken = 0
         answers = 0
         while answers < 2:
-            reply = runner.session(agent, grant, material, prompt, work / f"reply-{time.time_ns()}.log", session_id)
+            log = work / f"reply-{time.time_ns()}.log"
+            reply = runner.session(agent, grant, material, prompt, log, session_id, withdrawn)
             if not reply.get("answer") or reply["interrupted"]:
                 broken += 1
                 if broken == 5:
@@ -1263,6 +1284,8 @@ def work_question(configuration, workspace, identifier):
             if session_id is None:
                 prompt = questions.prompt(request) + "\n---\n\nYour first answer:\n\n" + answer + "\n\n" + prompt
         write_json(result_path, {"answer": answer, "faults": faults})
+    except Withdrawn:
+        return 0
     except Exception as error:
         write_json(result_path, {"error": str(error)})
         print(f"agentq: {identifier}: {error}", file=sys.stderr)
