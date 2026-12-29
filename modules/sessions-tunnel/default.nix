@@ -64,11 +64,9 @@ in
   };
 
   config.systemd.user.services.sessions-tunnel = {
-    # The key has a passphrase, which the desktop asks for at login.
-    after = [
-      "load-login-keys.service"
-      "ssh-agent.service"
-    ];
+    # Not after load-login-keys: that one starts after the session, which waits for this one, and systemd breaks the
+    # circle by not loading the keys at all. A key that isn't loaded yet is what the restarts are for.
+    after = [ "ssh-agent.service" ];
     description = "Tunnel to this person's agent sessions";
     environment.SSH_AUTH_SOCK = "%t/ssh-agent";
     serviceConfig = {
