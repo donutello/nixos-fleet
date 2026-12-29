@@ -144,6 +144,8 @@ let
       };
     in
     {
+      imports = [ ./remote-models.nix ];
+
       environment = {
         etc = {
           "claude-code/managed-settings.json".text = lib.mkForce (
@@ -230,7 +232,7 @@ let
                 command = [ server.stdio.command ];
                 type = "local";
               }) (lib.filterAttrs (_: server: server.everywhere) config.homelab.mcp);
-              model = "llm/${mainModel.model}";
+              model = "fleet/${mainModel.model}";
               permissions = [
                 {
                   action = "external_directory";
@@ -255,39 +257,63 @@ let
                   resource = "subagent:*";
                 }
               ];
-              providers.llm = {
-                models.${mainModel.model} = {
+              providers = {
+                fleet = {
+                  models.${mainModel.model} = {
+                    capabilities = {
+                      # opencode takes a model it doesn't know for text-only.
+                      input = [
+                        "text"
+                        "image"
+                      ];
+                      output = [ "text" ];
+                      # The server refuses any other level; see vllm-main-model's README. A session that names none is served too.
+                      reasoning = {
+                        effort = [
+                          "low"
+                          "high"
+                          "max"
+                        ];
+                        supported = true;
+                      };
+                      tools = true;
+                    };
+                    limit = {
+                      context = mainModel.contextTokens;
+                      # Thinking counts as output, and opencode shortens a conversation once only this much is left.
+                      output = 65536;
+                    };
+                  };
+                  name = "The fleet's own model";
+                  package = "@opencode/ai/providers/openai-compatible";
+                  settings = {
+                    apiKey = "{file:${config.homelab.mcpTokenFile}}";
+                    baseURL = mainModel.baseUrl;
+                  };
+                };
+              }
+              // lib.mapAttrs (_: remote: {
+                models.${remote.model} = {
                   capabilities = {
-                    # opencode takes a model it doesn't know for text-only.
                     input = [
                       "text"
                       "image"
                     ];
                     output = [ "text" ];
-                    # The server refuses any other level; see vllm-main-model's README. A session that names none is served too.
-                    reasoning = {
-                      effort = [
-                        "low"
-                        "high"
-                        "max"
-                      ];
-                      supported = true;
-                    };
                     tools = true;
                   };
                   limit = {
-                    context = mainModel.contextTokens;
-                    # Thinking counts as output, and opencode shortens a conversation once only this much is left.
-                    output = 65536;
+                    context = remote.contextTokens;
+                    output = remote.outputTokens;
                   };
                 };
-                name = "The fleet's own model";
+                name = remote.description;
                 package = "@opencode/ai/providers/openai-compatible";
                 settings = {
-                  apiKey = "{file:${config.homelab.mcpTokenFile}}";
-                  baseURL = mainModel.baseUrl;
+                  apiKey = "{file:${remote.keyFile}}";
+                  baseURL = "http://127.0.0.1:${toString remote.port}/v1";
                 };
-              };
+              }) config.homelab.remoteModels;
               update = "disable";
             }
           );
