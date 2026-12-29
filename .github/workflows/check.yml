@@ -11,8 +11,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One job took 10 minutes, nearly all of it one download or build after another. Each of these starts empty and
+  # fetches only what its own checks need. "rest" takes every check the others don't name, so none can drop out.
   check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [units, router, vpn, mcp, rest]
     steps:
       - name: Check out
         # pinned: https://github.com/actions/checkout/releases
@@ -29,4 +35,12 @@ jobs:
             access-tokens =
 
       - name: Check
-        run: nix flake check
+        env:
+          GROUP: ${{ matrix.group }}
+        run: bash .github/check-group.sh "$GROUP"
+
+      # After the checks: --no-build writes nothing to the store, so on an empty one it fails on files the evaluation
+      # generates, until building the checks has written them.
+      - name: Evaluate everything
+        if: matrix.group == 'rest'
+        run: nix flake check --no-build
