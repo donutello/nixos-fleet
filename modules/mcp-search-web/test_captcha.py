@@ -2,6 +2,8 @@
 
 import asyncio
 import os
+import tempfile
+from pathlib import Path
 
 os.environ.update(
     WEB_CDP="http://cdp.invalid",
@@ -12,6 +14,7 @@ os.environ.update(
     GATEWAY_TOKEN_FILE="/dev/null",
 )
 
+import pytest
 import server
 
 
@@ -93,6 +96,7 @@ def searched_twice(monkeypatch, chrome):
     monkeypatch.setattr(server, "captcha_notice", notice)
     monkeypatch.setattr(server, "chat_json", plan)
     monkeypatch.setattr(server, "ENGINE_GAP", (0.0, 0.0))
+    monkeypatch.setattr(server, "STATE", Path(tempfile.mkdtemp()) / "state.json")
     monkeypatch.setattr(server, "CAPTCHA_WAIT", chrome.patience)
     monkeypatch.setattr(server, "CAPTCHA_POLL", 0.01)
 
@@ -162,3 +166,45 @@ def test_a_blocked_search_waits_and_goes_on_once_the_captcha_is_solved(monkeypat
     assert len(notices) == 1
     assert server.WAIT not in first and "still waiting" not in first
     assert chrome.opened > len(server.ENGINES)
+
+
+def test_every_session_takes_its_turn_from_one_record(monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(server, "ENGINE_GAP", (30.0, 30.0))
+    assert server.turn("google", 100) == 0
+    assert 29 < server.turn("google", 100) <= 30
+    with pytest.raises(TimeoutError):
+        server.turn("google", 10)
+    assert server.turn("yandex", 100) == 0
+
+
+def test_a_blocked_engine_rests_while_another_is_free(monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "STATE", tmp_path / "state.json")
+    server.rest("google")
+    assert server.rested("google") == "yandex"
+    server.rest("yandex")
+    assert server.rested("google") == "google"
+
+
+def test_a_sign_in_page_rests_the_engine_and_asks_nobody(monkeypatch, tmp_path):
+    chrome = Chrome()
+    chrome.walled = set()
+    base = chrome.tab()
+
+    class SignIn(base):
+        async def eval(self, expression, *_, **__):
+            return "https://accounts.google.com/signin"
+
+    monkeypatch.setattr(server, "Tab", SignIn)
+    monkeypatch.setattr(server, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(server, "ENGINE_GAP", (0.0, 0.0))
+
+    async def nothing(*_):
+        return None
+
+    monkeypatch.setattr(server, "captcha_on_screen", nothing)
+    monkeypatch.setattr(server, "close_solved_tabs", nothing)
+    with pytest.raises(RuntimeError, match="sign in"):
+        asyncio.run(server.engine_results("google", "q", 10))
+    assert server.rested("google") == "yandex"
+    assert not chrome.tabs

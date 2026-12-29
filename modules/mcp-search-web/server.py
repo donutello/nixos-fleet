@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import datetime
+import fcntl
 import itertools
 import json
 import logging
@@ -11,7 +12,7 @@ import random
 import re
 import subprocess
 import time
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -49,6 +50,12 @@ CALL_SECONDS = 30
 PAGE_SECONDS = 45
 READ_SECONDS = 90
 ENGINE_GAP = (5.0, 10.0)
+# What every session of the box knows of each engine: when it may be asked next, and until when it is left alone.
+STATE = Path.home() / ".cache" / "search-web.json"
+# An engine that blocked a search is left alone this long, while another one serves.
+ENGINE_REST = 6 * 3600
+# Where an engine sends a search it wants an account for. Nobody is asked to sign in.
+SIGN_IN = re.compile(r"^https://(accounts\.google\.|passport\.(yandex|ya)\.)")
 # How long a search that no engine will serve waits for the person to solve a captcha, and how often it looks.
 CAPTCHA_WAIT = 1800
 CAPTCHA_POLL = 5
@@ -332,10 +339,50 @@ async def close_solved_tabs() -> None:
                     await http.get(f"{CDP}/json/close/{target}")
 
 
+@contextmanager
+def engines_state():
+    """The box's record of the engines, locked against the other sessions for as long as it is open."""
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    with open(STATE, "a+", encoding="utf-8") as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        file.seek(0)
+        try:
+            state = json.load(file)
+        except ValueError:
+            state = {}
+        yield state
+        file.seek(0)
+        file.truncate()
+        json.dump(state, file)
+
+
+def turn(engine: str, seconds: float) -> float:
+    """How long to wait for the box's next search of this engine, which is thereby taken."""
+    with engines_state() as state:
+        entry = state.setdefault(engine, {})
+        now = time.time()
+        start = max(now, entry.get("next", 0.0))
+        if start - now > seconds:
+            raise TimeoutError(f"the box's searches of {engine} are queued past this one's time")
+        entry["next"] = start + random.uniform(*ENGINE_GAP)
+        return start - now
+
+
+def rest(engine: str) -> None:
+    with engines_state() as state:
+        state.setdefault(engine, {})["rest_until"] = time.time() + ENGINE_REST
+
+
+def rested(engine: str) -> str:
+    """The engine to ask in this one's place while it is left alone, or itself when no other is free."""
+    with engines_state() as state:
+        free = [name for name in ENGINES if state.get(name, {}).get("rest_until", 0.0) <= time.time()]
+    return engine if engine in free or not free else free[0]
+
+
 ENGINE = asyncio.Lock()
 PAGE_TABS = asyncio.Semaphore(TABS)
 MODEL = asyncio.Semaphore(1)
-last_search = 0.0
 API: httpx.AsyncClient
 
 
@@ -435,28 +482,24 @@ async def captcha_solved(deadline: float, progress: Progress) -> bool:
 async def engine_results(
     engine: str, query: str, seconds: float
 ) -> list[Hit]:
-    global last_search
     await asyncio.wait_for(ENGINE.acquire(), timeout=max(seconds, 1))
     try:
         async with asyncio.timeout(max(seconds, 1)):
-            await asyncio.sleep(
-                max(
-                    0.0,
-                    last_search
-                    + random.uniform(*ENGINE_GAP)
-                    - time.monotonic(),
-                )
-            )
             await close_solved_tabs()
             if url := await captcha_on_screen(engine):
                 raise Walled(engine, url)
+            await asyncio.sleep(turn(engine, seconds))
             async with Tab() as tab:
                 await tab.open(
                     ENGINES[engine].format(quote_plus(query)),
                     SERP_READY,
                     settle=False,
                 )
+                if SIGN_IN.match(await tab.eval("location.href") or ""):
+                    rest(engine)
+                    raise RuntimeError(f"{engine} asks to sign in")
                 if await tab.walled():
+                    rest(engine)
                     url = await tab.eval("location.href") or ""
                     # Closing it would leave the person nothing to solve.
                     tab.keep = True
@@ -474,7 +517,6 @@ async def engine_results(
                 Hit(item["url"], item["title"], item["text"]) for item in found
             ]
     finally:
-        last_search = time.monotonic()
         ENGINE.release()
 
 
@@ -715,12 +757,11 @@ async def research(
                 await progress.report(
                     f"searching {number}/{len(queries)}: {query['query']}"
                 )
-                searched.append(f"{query['engine']} “{query['query']}”")
+                engine = rested(query["engine"])
+                searched.append(f"{engine} “{query['query']}”")
                 try:
-                    hits = await engine_results(
-                        query["engine"], query["query"], search_left
-                    )
-                    successful_engines.add(query["engine"])
+                    hits = await engine_results(engine, query["query"], search_left)
+                    successful_engines.add(engine)
                     results.append((query["query"], hits))
                 except Walled as wall:
                     walled_engines[wall.engine] = wall.url

@@ -3,6 +3,9 @@
 Use the `drive-browser` server to check pages you build in the box's dedicated Chrome. Screenshots, console output and network
 evidence together show whether a page works; a successful page load alone does not.
 
+Never search by driving this browser to a search engine: ask `search-web`, which paces the box's searches and leaves
+alone an engine that has blocked one.
+
 ## Inspect the intended page
 
 Call `list_pages`, then pass the chosen `pageId` to every page-scoped call, including after `select_page`. This keeps
