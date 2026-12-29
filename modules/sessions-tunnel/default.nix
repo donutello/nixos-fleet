@@ -1,5 +1,6 @@
 # Keeps a workstation's t3code app connected to its person's box from anywhere, without a VPN.
 {
+  config,
   fleet,
   lib,
   pkgs,
@@ -7,31 +8,78 @@
 }:
 
 let
-  login = "%h/.config/sessions-tunnel/login";
+  cfg = config.homelab.sessionsTunnel;
+  key = "%h/.ssh/devbox_%u_ed25519";
+
+  ports = lib.mapAttrs (_: person: person.boxSshPort) (
+    lib.filterAttrs (_: person: person ? boxSshPort) fleet.people
+  );
+
+  # The box's SSH as the internet sees it, unless this machine's network has a way of its own.
+  destination =
+    if cfg.via != null then
+      "endpoint=${cfg.via.host} port=${toString cfg.via.port}"
+    else
+      ''
+        endpoint=sessions-$person.${fleet.domain}
+        case $person in
+          ${lib.concatStrings (
+            lib.mapAttrsToList (name: port: "${name}) port=${toString port} ;;\n  ") ports
+          )}
+          *) echo "sessions-tunnel: $person has no box" >&2; exit 0 ;;
+        esac
+      '';
 
   connect = pkgs.writeShellScript "sessions-tunnel" ''
-    AUTH=$(< "$1")
-    export AUTH
-    exec ${lib.getExe' pkgs.chisel "chisel"} client --keepalive 25s --max-retry-interval 30s \
-      "https://tunnel-$2.${fleet.domain}" 127.0.0.1:13773:localhost:3773
+    person=$1 key=$2
+    ${destination}
+    # The box's host key is remembered on the first connection, under a name of its own.
+    exec ${config.programs.ssh.package}/bin/ssh -N -i "$key" -p "$port" \
+      -o BatchMode=yes -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new \
+      -o HostKeyAlias="box-$person" -o ServerAliveInterval=25 -o ServerAliveCountMax=3 \
+      -L 127.0.0.1:13773:127.0.0.1:3773 "$person@$endpoint"
   '';
 in
 {
-  systemd.user = {
-    # The box's `sessions-connect laptop` writes the login file: until then there is nothing to run.
-    paths.sessions-tunnel = {
-      pathConfig.PathExists = login;
-      wantedBy = [ "default.target" ];
-    };
+  options.homelab.sessionsTunnel.via = lib.mkOption {
+    default = null;
+    description = ''
+      Where this machine finds its person's box's SSH, when not on the internet: for one behind a router that already
+      carries it, as on a network that lets no SSH out.
+    '';
+    type = lib.types.nullOr (
+      lib.types.submodule {
+        options = {
+          host = lib.mkOption {
+            description = "The address to connect to.";
+            type = lib.types.str;
+          };
+          port = lib.mkOption {
+            description = "The port that leads to the box's SSH.";
+            type = lib.types.port;
+          };
+        };
+      }
+    );
+  };
 
-    services.sessions-tunnel = {
-      description = "Tunnel to this person's agent sessions";
-      serviceConfig = {
-        ExecStart = "${connect} ${login} %u";
-        Restart = "always";
-        RestartSec = 10;
-      };
-      unitConfig.ConditionPathExists = login;
+  config.systemd.user.services.sessions-tunnel = {
+    # The key has a passphrase, which the desktop asks for at login.
+    after = [
+      "load-login-keys.service"
+      "ssh-agent.service"
+    ];
+    description = "Tunnel to this person's agent sessions";
+    environment.SSH_AUTH_SOCK = "%t/ssh-agent";
+    serviceConfig = {
+      ExecStart = "${connect} %u ${key}";
+      Restart = "on-failure";
+      RestartSec = 10;
+      # Back off where nothing will change by itself, as with a key that isn't loaded.
+      RestartMaxDelaySec = 300;
+      RestartSteps = 5;
     };
+    unitConfig.ConditionPathExists = key;
+    wantedBy = [ "graphical-session.target" ];
   };
 }
