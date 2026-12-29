@@ -57,6 +57,20 @@ let
     ) fleet.notebooks.people
   );
 
+  # One client per person's browser page, so each can be granted and revoked alone.
+  browserClients = lib.mapAttrs' (
+    person: _:
+    let
+      name = "browser-${person}";
+      origin = serviceOrigin name;
+    in
+    lib.nameValuePair name {
+      displayName = "Agents' browser (${person})";
+      originLanding = "${origin}/";
+      redirectUrls = [ "${origin}/oauth2/callback" ];
+    }
+  ) (fleet.people or { });
+
   clients = {
     devbox-sites-login = {
       displayName = "Agents' sites login";
@@ -164,6 +178,7 @@ let
         redirectUrls = [ "${origin}/auth/openid/${providerName}" ];
       };
   }
+  // browserClients
   // homeAssistantClients
   // triliumClients;
 

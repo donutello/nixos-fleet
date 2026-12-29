@@ -16,6 +16,7 @@ let
       index: person:
       lib.nameValuePair person {
         browserProxyPort = 16080 + index;
+        browserSignInPort = 4190 + index;
         sessionProxyPort = 3773 + index;
         tunnelProxyPort = 19443 + index;
       }
@@ -204,6 +205,121 @@ let
       wantedBy = [ "multi-user.target" ];
     };
 
+  browserName = person: "browser-${person}";
+
+  # The browser holds its person's signed-in pages, so the proxy names that one person itself: a slip in a Kanidm group
+  # must not open it to anyone else.
+  browserSignIn =
+    person:
+    let
+      name = browserName person;
+      origin = "https://${name}.${fleet.domain}";
+    in
+    {
+      after = [
+        "network-online.target"
+        "nginx.service"
+      ];
+      description = "Kanidm sign-in in front of ${person}'s browser page";
+      script = ''
+        # A key of its own, made once, so sessions survive a restart.
+        [[ -s $STATE_DIRECTORY/cookie ]] ||
+          (umask 077; head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '\n' > "$STATE_DIRECTORY/cookie")
+        exec ${lib.getExe pkgs.oauth2-proxy} ${
+          lib.escapeShellArgs [
+            "--provider=oidc"
+            "--oidc-issuer-url=https://login.${fleet.domain}/oauth2/openid/${name}"
+            "--client-id=${name}"
+            "--redirect-url=${origin}/oauth2/callback"
+            "--code-challenge-method=S256"
+            "--scope=openid profile email"
+            "--oidc-email-claim=preferred_username"
+            "--insecure-oidc-allow-unverified-email=true"
+            "--authenticated-emails-file=${pkgs.writeText "${name}-people" "${person}\n"}"
+            "--skip-provider-button=true"
+            "--http-address=127.0.0.1:${toString accessByPerson.${person}.browserSignInPort}"
+            "--reverse-proxy=true"
+            "--trusted-proxy-ip=127.0.0.1"
+            "--upstream=static://202"
+            "--cookie-secure=true"
+            "--cookie-httponly=true"
+            # Without it the way back to the page after a sign-in, with its options, is refused.
+            "--whitelist-domain=${name}.${fleet.domain}"
+          ]
+        } \
+          --client-secret-file="$CREDENTIALS_DIRECTORY/client" \
+          --cookie-secret-file="$STATE_DIRECTORY/cookie"
+      '';
+      serviceConfig = {
+        DynamicUser = true;
+        LoadCredential = [ "client:${config.age.secrets."kanidm-${name}".path}" ];
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectHome = true;
+        ProtectSystem = "strict";
+        Restart = "always";
+        # It asks Kanidm for its settings at start, and Kanidm can be on a machine that is still booting.
+        RestartSec = 5;
+        StateDirectory = "${name}-sign-in";
+      };
+      startLimitIntervalSec = 0;
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+    };
+
+  browserGate =
+    person:
+    let
+      proxy = "http://127.0.0.1:${toString accessByPerson.${person}.browserSignInPort}";
+      headers = ''
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+      '';
+    in
+    {
+      locations = {
+        "/".extraConfig = lib.mkAfter ''
+          auth_request /oauth2/auth;
+          error_page 401 = @sign-in;
+        '';
+        "= /oauth2/auth" = {
+          extraConfig = ''
+            internal;
+            ${headers}
+            proxy_pass_request_body off;
+            proxy_set_header Content-Length "";
+          '';
+          proxyPass = proxy;
+          recommendedProxySettings = false;
+        };
+        "@sign-in" = {
+          extraConfig = ''
+            # The way back goes in a header, where an address with several parameters stays whole.
+            rewrite ^ /oauth2/start? break;
+            ${headers}
+            proxy_method GET;
+            proxy_pass_request_body off;
+            proxy_set_header Content-Length "";
+            proxy_set_header X-Auth-Request-Redirect $scheme://$host$request_uri;
+          '';
+          proxyPass = proxy;
+          recommendedProxySettings = false;
+        };
+        "^~ /oauth2/" = {
+          extraConfig = ''
+            ${headers}
+            proxy_buffer_size 16k;
+            proxy_buffers 4 16k;
+          '';
+          proxyPass = proxy;
+          recommendedProxySettings = false;
+        };
+      };
+    };
+
   sessionProxyPorts = lib.mapAttrsToList (
     person: _: accessByPerson.${person}.sessionProxyPort
   ) cfg.boxes;
@@ -223,11 +339,12 @@ in
   config = {
     age.secrets = lib.mapAttrs' (
       person: _:
-      lib.nameValuePair "devbox-browser-${person}" {
-        file = secrets + "/${config.networking.hostName}/devbox-browser-${person}.age";
-        group = config.services.nginx.group;
-        mode = "0400";
-        owner = config.services.nginx.user;
+      lib.nameValuePair "kanidm-${browserName person}" {
+        file = secrets + "/shared/kanidm-${browserName person}.age";
+        # On the sign-in host Kanidm reads it too; the proxy gets its copy through systemd.
+        group = lib.mkDefault "root";
+        mode = lib.mkDefault "0400";
+        owner = lib.mkDefault "root";
       }
     ) cfg.boxes;
 
@@ -279,10 +396,7 @@ in
     };
 
     services.nginx.virtualHosts = lib.mapAttrs' (
-      person: _:
-      lib.nameValuePair "browser-${person}.${fleet.domain}" {
-        basicAuthFile = config.age.secrets."devbox-browser-${person}".path;
-      }
+      person: _: lib.nameValuePair "${browserName person}.${fleet.domain}" (browserGate person)
     ) cfg.boxes;
 
     systemd.services = lib.concatMapAttrs (
@@ -291,6 +405,7 @@ in
         access = accessByPerson.${person};
       in
       {
+        "devbox-browser-${person}-sign-in" = browserSignIn person;
         "devbox-browser-${person}-forward" = forwardService {
           bindAddress = "127.0.0.1";
           inherit (box) containerName;
