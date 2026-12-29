@@ -177,6 +177,29 @@ class Progress:
         await self.ctx.report_progress(self.step, None, message)
 
 
+async def background_tab(http: httpx.AsyncClient) -> str:
+    """A new tab's ID. It opens behind the one the person is looking at, who may be solving a captcha there."""
+    version = await http.get(f"{CDP}/json/version")
+    version.raise_for_status()
+    async with websockets.connect(
+        version.json()["webSocketDebuggerUrl"],
+        open_timeout=CONNECT_SECONDS,
+        close_timeout=CONNECT_SECONDS,
+    ) as browser:
+        await browser.send(
+            json.dumps(
+                {
+                    "id": 1,
+                    "method": "Target.createTarget",
+                    "params": {"url": "about:blank", "background": True},
+                }
+            )
+        )
+        async with asyncio.timeout(CALL_SECONDS):
+            reply = json.loads(await browser.recv())
+    return reply["result"]["targetId"]
+
+
 class Tab:
     """A short-lived tab in the person's existing Chrome, not a new browser."""
 
@@ -188,11 +211,9 @@ class Tab:
         )
         self.target = None
         try:
-            response = await self.http.put(f"{CDP}/json/new?about:blank")
-            response.raise_for_status()
-            self.target = response.json()
+            self.target = {"id": await background_tab(self.http)}
             self.ws = await websockets.connect(
-                self.target["webSocketDebuggerUrl"],
+                f"ws://{urlsplit(CDP).netloc}/devtools/page/{self.target['id']}",
                 open_timeout=CONNECT_SECONDS,
                 close_timeout=CONNECT_SECONDS,
                 max_size=None,
@@ -400,8 +421,11 @@ async def engine_results(
                     url = await tab.eval("location.href") or ""
                     # Closing it would leave the person nothing to solve.
                     tab.keep = True
+                    # Only the first captcha comes forward: the person may be busy with it.
+                    others = [name for name in ENGINES if name != engine]
                     with suppress(Exception):
-                        await tab.call("Page.bringToFront")
+                        if not any([await captcha_on_screen(name) for name in others]):
+                            await tab.call("Page.bringToFront")
                     raise Walled(engine, url, new=True)
                 found = await tab.eval(RESULTS) or []
             return [
