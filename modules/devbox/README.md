@@ -486,7 +486,7 @@ replace firewall or session monitoring for an already established connection.
 
 ## The controlled browser
 
-Open your own page and enter its Basic Auth credentials:
+Open your own page and sign in through Kanidm:
 
 ```text
 https://browser-PERSON.FLEET_DOMAIN/vnc.html?autoconnect=1&resize=scale
@@ -499,20 +499,20 @@ its debugging port: CDP listens only on box loopback.
 Chrome uses the separate `~/.local/share/agent-browser` profile, with metrics reporting off. Its cookies, sessions,
 history and other browser state survive a restart but are not backed up.
 
-### Issue, rotate or revoke browser-page access
+### Grant or revoke browser-page access
 
-The Basic Auth file is separate from t3code pairing and from the sites login. Each person has one bcrypt htpasswd line
-in the importing host's `devbox-browser-PERSON.age` secret.
+Each person has a Kanidm client of their own, `browser-PERSON`. Add them to it once, on the sign-in host:
 
-In a private administrative shell, generate a fresh random password and make the complete line with `htpasswd -nbB`.
-Use an independent credential for each person, write the line into the secret through the fleet's secret-editing
-procedure, and give the username and password privately to the page's owner. Do not put them in chat, tickets or agent
-instructions.
+```sh
+kanidm group add-members browser-PERSON-users PERSON
+```
 
-Rotation replaces the line and deploys the secret. Ensure nginx has reloaded, with `systemctl reload nginx.service` if
-activation did not do it, and verify the new credential. The old credential then fails for new requests; an in-flight
-response can finish. To revoke without reissuing, replace the entry with a new undisclosed random credential and deploy
-it. The secret remains registered for a later reissue.
+The proxy in front of the page also admits only the Kanidm name that equals the box's person, whatever the group says.
+Removing someone from the group stops new sign-ins; an open session lasts up to seven days, or until
+`devbox-browser-PERSON-sign-in.service` gets a new cookie key (delete its `cookie` state file and restart it).
+
+The client's secret is `shared/kanidm-browser-PERSON.age`, a bare random value that the sign-in host and the boxes' host
+both read.
 
 ## Publish and manage a site
 
@@ -768,7 +768,7 @@ After an admin provides the new box:
    private key or approval token onto the replacement.
 5. Pair each t3code device with `t3 pair`. Saved sessions and threads from the old box do not return.
 6. Run `site list` to generate a new sites key, have its public half registered, and recreate the tunnel's
-   `users.json` with new client credentials. Browser-page Basic Auth is a host secret and does not need to be
+   `users.json` with new client credentials. The browser page's sign-in is configured on the host and does not need to be
    recovered from the old box.
 7. Recreate large cold files from their sources and repush any sites whose sources you still have.
 

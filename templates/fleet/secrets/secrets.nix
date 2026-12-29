@@ -29,8 +29,6 @@ in
   "server/cloud-smtp.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
   "server/config-read-key.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
   "server/config-write-key.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
-  "server/devbox-browser-alex.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
-  "server/devbox-browser-sam.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
   "server/forge-approval-alex.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
   "server/forge-approval-sam.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
   "server/github-approval-alex.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
@@ -85,6 +83,8 @@ in
   "server/warp-key.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
   "server/wireguard-key.age" = readers ([ fleet.hostIdentities.server ] ++ adminKeys);
   "shared/alert-bot.age" = readers (hostKeys ++ adminKeys);
+  "shared/kanidm-browser-alex.age" = readers (hostKeys ++ adminKeys);
+  "shared/kanidm-browser-sam.age" = readers (hostKeys ++ adminKeys);
   "shared/kanidm-devbox-sites-login-provisioner.age" = readers (hostKeys ++ adminKeys);
   "shared/kanidm-devbox-sites-login.age" = readers (hostKeys ++ adminKeys);
   "shared/kanidm-forgejo.age" = readers (hostKeys ++ adminKeys);
