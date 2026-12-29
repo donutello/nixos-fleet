@@ -53,7 +53,9 @@ opencode is walled in: its managed permissions refuse every file or command outs
 without asking or notifying anyone. A refusal is a boundary, not a problem to evade. A job that needs wider access
 belongs to another agent.
 
-The box's `/tmp` is in memory, counts against the box's memory and is emptied when the box restarts.
+The box's `/tmp` is in memory, counts against the box's memory and is emptied when the box restarts. Where
+`/etc/devbox/memory-max` exists, it is the box's memory limit; `free` shows the host's memory, not the box's. Size the
+number of parallel workers to the limit.
 
 ## Tools and network
 

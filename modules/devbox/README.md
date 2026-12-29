@@ -191,7 +191,8 @@ written into managed settings, and the person's other settings are left alone. T
 provides this per-user behaviour on desktops that import it. All three agents use the same assembled rules and
 project conventions.
 
-`/tmp` is memory-backed, counts against the box's memory limit and is emptied by a box restart.
+`/tmp` is memory-backed, counts against the box's memory limit and is emptied by a box restart. `/etc/devbox/memory-max` holds that
+limit inside the box, where `free` and the cgroup show the host's memory.
 
 ### Session memory and handing work off
 
