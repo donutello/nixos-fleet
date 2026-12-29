@@ -14,6 +14,13 @@ let
   uidBase = 131072;
   podmanSocket = "unix:///run/podman/podman.sock";
 
+  # The host's Nix store and daemon, as every Forgejo job sees them: a check that uses them downloads and builds only what
+  # the host lacks. A workflow asks for them with --store unix:///host-daemon/socket?root=/host.
+  hostNix = {
+    "/nix/store" = "/host/nix/store:ro";
+    "/nix/var/nix/daemon-socket" = "/host-daemon";
+  };
+
   githubRunners = lib.flatten (
     lib.mapAttrsToList (
       person: repositories:
@@ -218,10 +225,10 @@ let
         container = {
           docker_host = podmanSocket;
           force_pull = false;
-          options = "";
+          options = toString (lib.mapAttrsToList (source: target: "--volume=${source}:${target}") hostNix);
           privileged = false;
-          # An empty list rejects every workflow-requested outer-container mount.
-          valid_volumes = [ ];
+          # The runner drops every mount not listed here, the ones in options included.
+          valid_volumes = lib.attrNames hostNix;
         };
         runner.labels = cfg.forgejoLabels;
         server.connections.default = {
