@@ -74,7 +74,7 @@ To recover:
 
 1. Open the browser page in the notice and operate the same dedicated Chrome. Do not try to bypass the challenge or reset the browser profile.
 2. Solve the search engine's challenge in that Chrome.
-3. Run `ask` again. A call that returned the captcha result has already finished and does not resume by itself.
+3. Nothing else: a waiting call sees the captcha gone and searches again. It waits up to 30 minutes, and only when no\n   engine serves it. A call that gave up has to be asked again, as does one whose captcha was recognised only by the\n   page's text.
 
 Solved challenges rely on the existing Chrome profile, so neither Chrome nor the MCP server needs restarting. If the notice hook failed, open the browser page directly, solve the challenge and retry. Access to that page and the credentials used by the notice hook remain the devbox's responsibility.
 

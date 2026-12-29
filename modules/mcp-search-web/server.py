@@ -49,6 +49,9 @@ CALL_SECONDS = 30
 PAGE_SECONDS = 45
 READ_SECONDS = 90
 ENGINE_GAP = (5.0, 10.0)
+# How long a search that no engine will serve waits for the person to solve a captcha, and how often it looks.
+CAPTCHA_WAIT = 1800
+CAPTCHA_POLL = 5
 TABS = 3
 CHUNK_CHARS = 8000
 PAGE_CHARS = 20000
@@ -394,6 +397,19 @@ async def chat_json(
         return {}
 
 
+async def captcha_solved(deadline: float, progress: Progress) -> bool:
+    """Waits until the person has solved one of the captchas on screen, or closed its tab."""
+    # A captcha known only by the page's text has no address to watch, so there is nothing to wait for.
+    waiting = [engine for engine in ENGINES if await captcha_on_screen(engine)]
+    while waiting and time.monotonic() < deadline:
+        await progress.report("waiting for the person to solve a captcha")
+        await asyncio.sleep(CAPTCHA_POLL)
+        for engine in waiting:
+            if not await captcha_on_screen(engine):
+                return True
+    return False
+
+
 async def engine_results(
     engine: str, query: str, seconds: float
 ) -> list[Hit]:
@@ -660,41 +676,58 @@ async def research(
             log.warning("quoting %s failed: %r", page.url, error)
             return page, ""
 
+    captcha_deadline = 0.0
+    blocked = False
+
     for attempt in range(rounds + 1):
         results = []
-        for number, query in enumerate(queries, 1):
-            search_left = budget.left() - 0.5 * budget.seconds
-            if search_left < 5:
-                break
-            await progress.report(
-                f"searching {number}/{len(queries)}: {query['query']}"
-            )
-            searched.append(f"{query['engine']} “{query['query']}”")
-            try:
-                hits = await engine_results(
-                    query["engine"], query["query"], search_left
+        while True:
+            for number, query in enumerate(queries, 1):
+                search_left = budget.left() - 0.5 * budget.seconds
+                if search_left < 5:
+                    break
+                await progress.report(
+                    f"searching {number}/{len(queries)}: {query['query']}"
                 )
-                successful_engines.add(query["engine"])
-                results.append((query["query"], hits))
-            except Walled as wall:
-                walled_engines[wall.engine] = wall.url
-                if wall.new:
-                    new_walls.append(wall.engine)
-            except (
-                TimeoutError,
-                OSError,
-                RuntimeError,
-                httpx.HTTPError,
-                websockets.WebSocketException,
-            ) as error:
-                log.warning("search %r failed: %r", query["query"], error)
+                searched.append(f"{query['engine']} “{query['query']}”")
+                try:
+                    hits = await engine_results(
+                        query["engine"], query["query"], search_left
+                    )
+                    successful_engines.add(query["engine"])
+                    results.append((query["query"], hits))
+                except Walled as wall:
+                    walled_engines[wall.engine] = wall.url
+                    if wall.new:
+                        new_walls.append(wall.engine)
+                except (
+                    TimeoutError,
+                    OSError,
+                    RuntimeError,
+                    httpx.HTTPError,
+                    websockets.WebSocketException,
+                ) as error:
+                    log.warning("search %r failed: %r", query["query"], error)
 
-        # Told before the model calls below, which can fail and leave the tab unannounced.
-        if new_walls:
-            captcha = await captcha_notice(new_walls)
-            new_walls = []
+            # Told before the model calls below, which can fail and leave the tab unannounced.
+            if new_walls:
+                captcha = await captcha_notice(new_walls)
+                new_walls = []
 
-        if not successful_engines and set(walled_engines) == set(ENGINES):
+            blocked = not successful_engines and set(walled_engines) == set(ENGINES)
+            if not blocked:
+                break
+            # A session that got nothing gives up, and often nobody can tell it to try again: wait here instead.
+            captcha_deadline = captcha_deadline or time.monotonic() + CAPTCHA_WAIT
+            started = time.monotonic()
+            if not await captcha_solved(captcha_deadline, progress):
+                break
+            # The wait is the person's time, not the research's.
+            budget.end += time.monotonic() - started
+            walled_engines.clear()
+            captcha = ""
+
+        if blocked:
             waiting = f"A captcha is still waiting for the person at {BROWSER_PAGE}."
             captcha = f"{captcha or waiting} {WAIT}"
             break
@@ -854,7 +887,8 @@ async def ask(
     queries; do not supply search operators yourself. The result clearly separates model-written
     prose from passages verified against the fetched pages. Check those passages before relying
     on the answer. Use `quick` for a small question, `normal` ordinarily, and `deep` for broad
-    research. If every engine presents a captcha, the person is sent the browser-page link.
+    research. If every engine presents a captcha, the person is sent the browser-page link and the call
+    waits up to half an hour for them, then goes on by itself.
     """
     try:
         return await research(question, context, depth, Progress(ctx))

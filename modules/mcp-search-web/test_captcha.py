@@ -21,6 +21,9 @@ class Chrome:
     def __init__(self):
         self.tabs = {}
         self.opened = 0
+        self.looks = 0
+        self.solved_at = 0
+        self.patience = 0
         self.walled = set(server.ENGINES)
 
     def tab(self):
@@ -61,6 +64,10 @@ def searched_twice(monkeypatch, chrome):
     notices = []
 
     async def on_screen(engine):
+        chrome.looks += 1
+        if chrome.looks == chrome.solved_at:
+            chrome.tabs.clear()
+            chrome.walled = set()
         for url in chrome.tabs.values():
             if server.ENGINE_HOSTS[engine].search(url.split("/")[2]):
                 return url
@@ -81,6 +88,8 @@ def searched_twice(monkeypatch, chrome):
     monkeypatch.setattr(server, "captcha_notice", notice)
     monkeypatch.setattr(server, "chat_json", plan)
     monkeypatch.setattr(server, "ENGINE_GAP", (0.0, 0.0))
+    monkeypatch.setattr(server, "CAPTCHA_WAIT", chrome.patience)
+    monkeypatch.setattr(server, "CAPTCHA_POLL", 0.01)
 
     async def twice():
         first = await server.research("q", "", "quick", Progress())
@@ -109,3 +118,12 @@ def test_one_captcha_stays_open_and_is_told_while_the_other_engine_answers(monke
     assert notices == [["google"]]
     assert "told" in first and server.WAIT not in first
     assert "told" not in second
+
+
+def test_a_blocked_search_waits_and_goes_on_once_the_captcha_is_solved(monkeypatch):
+    chrome = Chrome()
+    chrome.patience, chrome.solved_at = 5, 12
+    first, _, notices = searched_twice(monkeypatch, chrome)
+    assert len(notices) == 1
+    assert server.WAIT not in first and "still waiting" not in first
+    assert chrome.opened > len(server.ENGINES)
