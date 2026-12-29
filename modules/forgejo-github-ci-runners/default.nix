@@ -416,6 +416,9 @@ in
       serviceConfig = {
         CPUQuota = cfg.cpuQuota;
         MemoryMax = cfg.memoryMax;
+        # A runner with a job takes its whole 90 s to stop. With no longer than that for the container around it, the
+        # container was killed and the switch failed.
+        TimeoutStopSec = "3min";
       };
     };
   };
