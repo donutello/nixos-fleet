@@ -65,7 +65,10 @@ in
       # re-enable reporting and self-installation.
       "claude-code/managed-settings.json".text = builtins.toJSON {
         env = {
-          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
+          # Each thing by name: CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC also stops the account's limits being read.
+          DISABLE_ERROR_REPORTING = "1";
+          DISABLE_FEEDBACK_COMMAND = "1";
+          DISABLE_TELEMETRY = "1";
           CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL = "1";
           DISABLE_UPDATES = "1";
         };
