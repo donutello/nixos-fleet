@@ -21,7 +21,7 @@ let
       "endpoint=${cfg.via.host} port=${toString cfg.via.port}"
     else
       ''
-        endpoint=tunnel-$person.${fleet.domain}
+        endpoint=sessions-$person.${fleet.domain}
         case $person in
           ${lib.concatStrings (
             lib.mapAttrsToList (name: port: "${name}) port=${toString port} ;;\n  ") ports
