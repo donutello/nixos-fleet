@@ -27,6 +27,9 @@ system is read-only except for the workspace root, the box's `/tmp` and the prog
 limits **writes**, not reads or network connections. A box is a container, so the jail can't mount a `/proc` of its own
 and the session sees the box's other processes.
 
+opencode's own `websearch` is denied in a box: it asks which service to search with, and a run nobody watches ends
+there. The `search-web` server is the way to search.
+
 ### Models in a box
 
 opencode offers the fleet's main model as the `fleet` provider. A fleet adds a model on a machine that a box reaches
