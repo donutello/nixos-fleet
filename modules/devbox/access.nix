@@ -18,6 +18,7 @@ let
         browserProxyPort = 16080 + index;
         browserSignInPort = 4190 + index;
         sessionProxyPort = 3773 + index;
+        sessionSignInPort = 4290 + index;
         tunnelProxyPort = 19443 + index;
       }
     ) (lib.attrNames cfg.boxes)
@@ -29,6 +30,8 @@ let
   sessionPort = 3773;
   tunnelPort = 9443;
   vncPort = 5900;
+  # Where a laptop's tunnel puts its box's session server; not 3773, which the desktop app's own server may hold.
+  laptopPort = 13773;
 
   userService = person: description: execStart: {
     inherit description;
@@ -49,6 +52,56 @@ let
       inherit (devbox) home;
       browserProfile = "${home}/.local/share/agent-browser";
       tunnelUsers = "${home}/.config/chisel-server/users.json";
+
+      sessionsConnect = pkgs.writeShellApplication {
+        name = "sessions-connect";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.jq
+          pkgs.openssl
+          pkgs.qrencode
+          pkgs.t3code
+        ];
+        text = ''
+          pair() {
+            t3 auth pairing create --ttl 15m --base-url "$1" --json | jq -re .pairUrl
+          }
+
+          case "''${1:-}" in
+            phone)
+              page=https://sessions-${person}.${fleet.domain}
+              link=$(pair "$page")
+              echo "1. On the phone, open $page and sign in."
+              echo "2. Then scan this, or open the link below. It works once, for 15 minutes."
+              qrencode -t ansiutf8 "$link"
+              echo "$link"
+              ;;
+            laptop)
+              users=${tunnelUsers}
+              umask 077
+              [[ -s $users ]] || echo '{}' > "$users"
+              login=$(jq -r 'first(keys[] | select(startswith("laptop:"))) // ""' "$users")
+              if [[ -z $login ]]; then
+                login=laptop:$(openssl rand -hex 24)
+                jq --arg login "$login" '. + {($login): ["^localhost:${toString sessionPort}$"]}' "$users" > "$users.new"
+                mv "$users.new" "$users"
+              fi
+              link=$(pair http://127.0.0.1:${toString laptopPort})
+              echo "1. On the laptop, once. The tunnel then starts by itself, now and after every login:"
+              echo
+              echo "   (umask 077; mkdir -p ~/.config/sessions-tunnel; echo '$login' > ~/.config/sessions-tunnel/login)"
+              echo
+              echo "2. In the t3code app: Settings, Environments, Add environment. Paste within 15 minutes:"
+              echo
+              echo "   $link"
+              ;;
+            *)
+              echo "usage: sessions-connect phone|laptop" >&2
+              exit 2
+              ;;
+          esac
+        '';
+      };
     in
     {
       environment = {
@@ -70,7 +123,10 @@ let
             schemaVersion = 1;
           };
         };
-        systemPackages = [ pkgs.t3code ];
+        systemPackages = [
+          pkgs.t3code
+          sessionsConnect
+        ];
       };
 
       fonts.packages = [
@@ -210,13 +266,18 @@ let
     };
 
   browserName = person: "browser-${person}";
+  sessionsName = person: "sessions-${person}";
 
-  # The browser holds its person's signed-in pages, so the proxy names that one person itself: a slip in a Kanidm group
-  # must not open it to anyone else.
-  browserSignIn =
-    person:
+  # Both pages act as their person, so the proxy names that one person itself: a slip in a Kanidm group must not open
+  # them to anyone else. The two share the person's one Kanidm client.
+  pageSignIn =
+    {
+      name,
+      person,
+      port,
+    }:
     let
-      name = browserName person;
+      client = browserName person;
       origin = "https://${name}.${fleet.domain}";
     in
     {
@@ -224,7 +285,7 @@ let
         "network-online.target"
         "nginx.service"
       ];
-      description = "Kanidm sign-in in front of ${person}'s browser page";
+      description = "Kanidm sign-in in front of ${name}";
       script = ''
         # A key of its own, made once, so sessions survive a restart.
         [[ -s $STATE_DIRECTORY/cookie ]] ||
@@ -232,8 +293,8 @@ let
         exec ${lib.getExe pkgs.oauth2-proxy} ${
           lib.escapeShellArgs [
             "--provider=oidc"
-            "--oidc-issuer-url=https://login.${fleet.domain}/oauth2/openid/${name}"
-            "--client-id=${name}"
+            "--oidc-issuer-url=https://login.${fleet.domain}/oauth2/openid/${client}"
+            "--client-id=${client}"
             "--redirect-url=${origin}/oauth2/callback"
             "--code-challenge-method=S256"
             "--scope=openid profile email"
@@ -241,7 +302,7 @@ let
             "--insecure-oidc-allow-unverified-email=true"
             "--authenticated-emails-file=${pkgs.writeText "${name}-people" "${person}\n"}"
             "--skip-provider-button=true"
-            "--http-address=127.0.0.1:${toString accessByPerson.${person}.browserSignInPort}"
+            "--http-address=127.0.0.1:${toString port}"
             "--reverse-proxy=true"
             "--trusted-proxy-ip=127.0.0.1"
             "--upstream=static://202"
@@ -256,7 +317,7 @@ let
       '';
       serviceConfig = {
         DynamicUser = true;
-        LoadCredential = [ "client:${config.age.secrets."kanidm-${name}".path}" ];
+        LoadCredential = [ "client:${config.age.secrets."kanidm-${client}".path}" ];
         NoNewPrivileges = true;
         PrivateTmp = true;
         ProtectHome = true;
@@ -271,10 +332,10 @@ let
       wants = [ "network-online.target" ];
     };
 
-  browserGate =
-    person:
+  signInGate =
+    port:
     let
-      proxy = "http://127.0.0.1:${toString accessByPerson.${person}.browserSignInPort}";
+      proxy = "http://127.0.0.1:${toString port}";
       headers = ''
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -367,6 +428,17 @@ in
             '';
             port = access.browserProxyPort;
           };
+          # The session server runs any command as its person, so a stranger reaches none of its routes: the sign-in
+          # stands in front of all of them. The apps can't pass it and use the tunnel; this is for browsers.
+          "sessions-${person}" = {
+            clientMaxBodySize = "100m";
+            extraConfig = ''
+              proxy_read_timeout 3600s;
+              proxy_send_timeout 3600s;
+              proxy_buffering off;
+            '';
+            port = access.sessionProxyPort;
+          };
           "tunnel-${person}" = {
             clientMaxBodySize = "1";
             extraConfig = ''
@@ -387,6 +459,10 @@ in
         content = ''
           chain input {
             type filter hook input priority filter; policy accept;
+          ${lib.optionalString (sessionProxyPorts != [ ]) ''
+            # nginx, behind the sign-in.
+            iifname "lo" tcp dport ${nftSet (map toString sessionProxyPorts)} accept
+          ''}
           ${lib.optionalString (sessionProxyPorts != [ ] && sessionSources != [ ]) ''
             tcp dport ${nftSet (map toString sessionProxyPorts)} ip saddr ${nftSet sessionSources} accept
           ''}
@@ -399,9 +475,10 @@ in
       };
     };
 
-    services.nginx.virtualHosts = lib.mapAttrs' (
-      person: _: lib.nameValuePair "${browserName person}.${fleet.domain}" (browserGate person)
-    ) cfg.boxes;
+    services.nginx.virtualHosts = lib.concatMapAttrs (person: _: {
+      "${browserName person}.${fleet.domain}" = signInGate accessByPerson.${person}.browserSignInPort;
+      "${sessionsName person}.${fleet.domain}" = signInGate accessByPerson.${person}.sessionSignInPort;
+    }) cfg.boxes;
 
     systemd.services = lib.concatMapAttrs (
       person: box:
@@ -409,7 +486,16 @@ in
         access = accessByPerson.${person};
       in
       {
-        "devbox-browser-${person}-sign-in" = browserSignIn person;
+        "devbox-browser-${person}-sign-in" = pageSignIn {
+          inherit person;
+          name = browserName person;
+          port = access.browserSignInPort;
+        };
+        "devbox-sessions-${person}-sign-in" = pageSignIn {
+          inherit person;
+          name = sessionsName person;
+          port = access.sessionSignInPort;
+        };
         "devbox-browser-${person}-forward" = forwardService {
           bindAddress = "127.0.0.1";
           inherit (box) containerName;

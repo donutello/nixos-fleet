@@ -57,7 +57,8 @@ let
     ) fleet.notebooks.people
   );
 
-  # One client per person's browser page, so each can be granted and revoked alone.
+  # One client per person for their box's two pages, the browser and the sessions, so each person can be granted and
+  # revoked alone.
   browserClients = lib.mapAttrs' (
     person: _:
     let
@@ -65,9 +66,12 @@ let
       origin = serviceOrigin name;
     in
     lib.nameValuePair name {
-      displayName = "Agents' browser (${person})";
+      displayName = "Agents' browser and sessions (${person})";
       originLanding = "${origin}/";
-      redirectUrls = [ "${origin}/oauth2/callback" ];
+      redirectUrls = [
+        "${origin}/oauth2/callback"
+        "${serviceOrigin "sessions-${person}"}/oauth2/callback"
+      ];
     }
   ) (fleet.people or { });
 

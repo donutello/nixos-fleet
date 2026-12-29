@@ -289,9 +289,26 @@ available.
 
 t3code's hosted relay, usage reporting and self-updates are off. Packages and updates come from Nix. The host's
 session forwarding ports accept connections only from the networks in `homelab.devbox.sessionSourceNetworks`; an empty
-list leaves them closed. They are not public-internet services. Pair devices only with your own box.
+list leaves them closed. From outside those networks, use one of the two ways below. Pair devices only with your own
+box.
 
-The direct server URL is:
+### Connect from anywhere, without a VPN
+
+Each needs setting up once per device. In your box:
+
+| Device | Command in the box | What you get |
+|---|---|---|
+| Laptop with the t3code app | `sessions-connect laptop` | one line to run on the laptop and a link to paste into the app |
+| Phone, or any browser | `sessions-connect phone` | a page to sign in to and a one-time link as a QR code |
+
+On a laptop running the fleet's workstation profile, the [tunnel](../sessions-tunnel/README.md) then starts at login and
+reconnects by itself. Run the command again for each new laptop; they share the tunnel login.
+
+The browser page is `https://sessions-PERSON.FLEET_DOMAIN`. It takes the same Kanidm sign-in as the browser page, so
+whoever may open that one may open this one, and admits only PERSON. **Sign in first, then open the pairing link**: a
+sign-in can drop the token from the link. The phone apps can't pass the sign-in, so on a phone use the browser.
+
+On a permitted network the direct server URL is:
 
 ```text
 http://HOST_ADDRESS:SESSION_PORT
@@ -501,7 +518,8 @@ history and other browser state survive a restart but are not backed up.
 
 ### Grant or revoke browser-page access
 
-Each person has a Kanidm client of their own, `browser-PERSON`. Add them to it once, on the sign-in host:
+Each person has a Kanidm client of their own, `browser-PERSON`, for this page and for `sessions-PERSON`. Add them to it
+once, on the sign-in host:
 
 ```sh
 kanidm group add-members browser-PERSON-users PERSON
