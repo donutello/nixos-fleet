@@ -34,11 +34,13 @@ jobs:
           extra_nix_config: |
             access-tokens =
 
-      - name: Evaluate everything
-        if: matrix.group == 'rest'
-        run: nix flake check --no-build
-
       - name: Check
         env:
           GROUP: ${{ matrix.group }}
         run: bash .github/check-group.sh "$GROUP"
+
+      # After the checks: --no-build writes nothing to the store, so on an empty one it fails on files the evaluation
+      # generates, until building the checks has written them.
+      - name: Evaluate everything
+        if: matrix.group == 'rest'
+        run: nix flake check --no-build
