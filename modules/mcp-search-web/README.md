@@ -66,6 +66,12 @@ The server performs web requests only for an `ask` or `read_page_tool` call. It 
 
 Live web search has no local replacement. An international outage can therefore remove Google and international source sites while Yandex and reachable domestic sites continue to work. A failed search affects only the calling tool; it does not stop the devbox, the model service or other agents. Queries sent to a search engine and requests to result sites are external disclosures, so `context` should contain only what the research needs.
 
+## Blocked engines
+
+All sessions of a box take turns: one search of an engine every 5 to 10 seconds, however many ask. An engine that showed
+a captcha or a sign-in page is left alone for 6 hours, and its queries go to the other one; when both have blocked,
+both are used again. The record is `~/.cache/search-web.json`; delete it to end a rest early.
+
 ## Solve a search captcha
 
 A captcha tab stays open and a notice is sent, also when another engine still answers. While the tab is open no session searches that engine again or sends another notice for it. Solve it, or close its tab. The notice contains the authenticated browser-page link. This is the web tool's standing recovery behaviour, not an agent session's opt-in waiting ping: the server calls the notice hook directly and has no session or ping-mode state.

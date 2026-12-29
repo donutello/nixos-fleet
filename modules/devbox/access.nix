@@ -113,6 +113,8 @@ let
                 "--hide-crash-restore-bubble"
                 "--window-position=0,0"
                 "--window-size=1920,1080"
+                # Without it Chrome takes the virtual screen's 100 dpi for a scale of 1.047, and its window overflows it.
+                "--force-device-scale-factor=1"
               ]
             ))
             // {
