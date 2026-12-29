@@ -1,11 +1,32 @@
 {
   config,
   fleet,
+  lib,
   pkgs,
   ...
 }:
 
 let
+  repository = fleet.configRepository or null;
+  forgeHost = builtins.elemAt (builtins.match "ssh://([^@/]+@)?([^/:]+)(:[0-9]+)?/.*" repository.url) 1;
+
+  # Run as the person: the repository and the inputs beside it open with their own forge key, which root hasn't got.
+  # Only the switch itself takes sudo. The host's name picks the configuration.
+  updateSystem = pkgs.writeShellApplication {
+    name = "update-system";
+    runtimeInputs = [
+      config.system.build.nixos-rebuild
+      pkgs.git
+    ];
+    text = ''
+      if [[ $EUID -eq 0 ]]; then
+        echo "update-system: run it without sudo; it asks for the password itself" >&2
+        exit 1
+      fi
+      exec nixos-rebuild switch --sudo --refresh --flake 'git+${repository.url}?ref=main' "$@"
+    '';
+  };
+
   # A home without its work keys yet must still log in cleanly.
   loadLoginKeys = pkgs.writeShellScript "load-login-keys" ''
     status=0
@@ -24,26 +45,35 @@ in
     ../modules/sessions-tunnel
   ];
 
-  environment.systemPackages = with pkgs; [
-    deckcraft
-    element-desktop
-    gridcraft
-    kdePackages.krdc
-    kdePackages.skanpage
-    lightcraft
-    nextcloud-client
-    nixfmt
-    pdfcraft
-    photocraft
-    # This client build avoids the proprietary Sciter runtime used by the other client build.
-    rustdesk-flutter
-    soundcraft
-    t3code
-    uv
-    vectorcraft
-    vscode
-    wordcraft
-  ];
+  environment.systemPackages =
+    lib.optionals (repository != null) [
+      pkgs.git
+      updateSystem
+    ]
+    ++ (with pkgs; [
+      deckcraft
+      element-desktop
+      gridcraft
+      kdePackages.krdc
+      kdePackages.skanpage
+      lightcraft
+      nextcloud-client
+      nixfmt
+      pdfcraft
+      photocraft
+      # This client build avoids the proprietary Sciter runtime used by the other client build.
+      rustdesk-flutter
+      soundcraft
+      t3code
+      uv
+      vectorcraft
+      vscode
+      wordcraft
+    ]);
+
+  programs.ssh.knownHosts = lib.optionalAttrs (repository != null) {
+    ${forgeHost}.publicKey = repository.hostKey;
+  };
 
   # Keep the editor's unfree licence exception from extending to every other package; a list merges with
   # the other profiles' exceptions where a predicate would clash.
