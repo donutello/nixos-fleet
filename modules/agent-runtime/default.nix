@@ -244,6 +244,12 @@ let
                   effect = "deny";
                   resource = "*";
                 }
+                # It asks which service to search with, which ends a run nobody is there to answer. search-web searches.
+                {
+                  action = "websearch";
+                  effect = "deny";
+                  resource = "*";
+                }
               ];
               policies = [
                 {
