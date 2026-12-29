@@ -6,7 +6,8 @@ evidence together show whether a page works; a successful page load alone does n
 ## Inspect the intended page
 
 Call `list_pages`, then pass the chosen `pageId` to every page-scoped call, including after `select_page`. This keeps
-concurrent agent sessions from inspecting each other's pages by accident.
+concurrent agent sessions from inspecting each other's pages by accident. Open pages with `new_page { background: true }`
+and never set `bringToFront`: your person may be solving a captcha in the same browser.
 
 Reproduce the problem before collecting evidence:
 
