@@ -108,6 +108,11 @@ in
       ];
     };
 
+    # A game opens its pad itself, and the server's grant to whoever sits at it doesn't reach the container's user.
+    services.udev.extraRules = lib.mkIf run ''
+      SUBSYSTEM=="input", ENV{ID_INPUT_JOYSTICK}=="1", MODE="0666"
+    '';
+
     containers = lib.mkIf run {
       ${containerName} = {
         # greetd locks its memory, since passwords pass through it, and exits where it may not.
