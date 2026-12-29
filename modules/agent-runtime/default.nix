@@ -1,4 +1,5 @@
 {
+  config,
   fleet,
   lib,
   modules,
@@ -7,6 +8,8 @@
 }:
 
 let
+  inherit (config.homelab.devbox) systemInstructions;
+
   anthropicSkillNames = [
     "docx"
     "pdf"
@@ -180,10 +183,16 @@ let
             }
           );
 
+          # Claude reads this in every session, wherever it starts; a workspace's AGENTS.md reaches only that workspace.
+          "claude-code/CLAUDE.md" = lib.mkIf (systemInstructions != "") { text = systemInstructions; };
+
           "codex/config.toml".text = lib.mkForce ''
             approval_policy = "never"
             check_for_update_on_startup = false
             sandbox_mode = "danger-full-access"
+            ${lib.optionalString (systemInstructions != "") ''
+              developer_instructions = ${builtins.toJSON systemInstructions}
+            ''}
 
             [analytics]
             enabled = false
@@ -363,6 +372,15 @@ in
     modules.claude-mem
     modules.devbox
   ];
+
+  options.homelab.devbox.systemInstructions = lib.mkOption {
+    default = "";
+    description = ''
+      What Claude and Codex in every box are told in every session, in a workspace or not. For the few things that must
+      not depend on a workspace's assembled instructions.
+    '';
+    type = lib.types.lines;
+  };
 
   config.homelab.devbox = {
     containerModules = [ containerModule ];
