@@ -179,6 +179,10 @@ let
         user = "${oidcClientId}-users";
       };
     };
+    # What people make in the UI is saved to these files, and without the includes none of it is ever loaded.
+    "automation ui" = "!include automations.yaml";
+    "scene ui" = "!include scenes.yaml";
+    "script ui" = "!include scripts.yaml";
     default_config = { };
     # nginx alone supplies client addresses; direct access and forwarding headers from other sources are excluded.
     http = {
@@ -363,6 +367,12 @@ in
       # Home Assistant reads `http` from its own storage: it copies the YAML there once, as a trial that it drops after
       # five minutes unless somebody confirms it in the browser, and ignores the YAML from then on.
       preStart = ''
+        # An include of a missing file stops the whole configuration from loading.
+        cd ${config.services.home-assistant.configDir}
+        [ -e automations.yaml ] || echo '[]' > automations.yaml
+        [ -e scenes.yaml ] || echo '[]' > scenes.yaml
+        [ -e scripts.yaml ] || echo '{}' > scripts.yaml
+
         httpStore=${config.services.home-assistant.configDir}/.storage/http
         mkdir -p "$(dirname "$httpStore")"
         [ -s "$httpStore" ] || cp --no-preserve=mode ${freshHttpStore} "$httpStore"
