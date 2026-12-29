@@ -72,7 +72,7 @@ constitute an answer-quality evaluation.
 
 ## Provide the local image
 
-The container uses `localhost/main-model:1ebed98-mc2-h` with `pull = "never"`. Nothing builds that tag by itself: build it into
+The container uses `localhost/main-model:1ebed98-mc2-i` with `pull = "never"`. Nothing builds that tag by itself: build it into
 **rootful** Podman on the model host before the first start, and whenever its image storage has been lost. Without it the unit fails.
 
 It is vLLM's nightly image of one commit with the files of
@@ -83,7 +83,7 @@ Python files. [`image/Containerfile`](image/Containerfile) says what else it nee
 workdir="$(mktemp -d)"
 git clone https://github.com/ninjas28/Mistral5-vLLM-CMP170HX "${workdir}"
 git -C "${workdir}" checkout 1ebed98d1d3bf22cc2bee9f9820ac64a937ddc2c
-sudo podman build --tag localhost/main-model:1ebed98-mc2-h \
+sudo podman build --tag localhost/main-model:1ebed98-mc2-i \
   --file "$(pwd)/modules/vllm-main-model/image/Containerfile" "${workdir}"
 rm -rf "${workdir}"
 ```

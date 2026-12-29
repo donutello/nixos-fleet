@@ -58,7 +58,7 @@ let
   }) (lib.removeAttrs aliases [ modelName ]);
 
   # Built by hand from ./image, as the README says.
-  image = "localhost/main-model:1ebed98-mc2-h";
+  image = "localhost/main-model:1ebed98-mc2-i";
 
   p2pScript = pkgs.writeText "main-model-p2p-check.py" ''
     import os
@@ -319,6 +319,10 @@ in
             "--dbo-prefill-token-threshold=2048"
             "--dbo-decode-token-threshold=1000000"
             ''--override-generation-config={"temperature":1.0,"top_p":1.0,"min_p":0.005}''
+            # A long prompt is read in pieces with the others' answers in between: whole, it nearly stops them. Both
+            # are needed. 4224 is six prefill chunks of 704 and stays above the DBO prefill threshold.
+            "--long-prefill-token-threshold=4224"
+            "--prefill-schedule-interval=32"
             # A non-matching allow-list rejects every remote media URL while inline data URLs still work.
             "--allowed-media-domains=disabled.invalid"
           ];
