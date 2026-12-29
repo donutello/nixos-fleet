@@ -58,7 +58,6 @@ let
         runtimeInputs = [
           pkgs.coreutils
           pkgs.jq
-          pkgs.openssl
           pkgs.qrencode
           pkgs.t3code
         ];
@@ -77,21 +76,9 @@ let
               echo "$link"
               ;;
             laptop)
-              users=${tunnelUsers}
-              umask 077
-              [[ -s $users ]] || echo '{}' > "$users"
-              login=$(jq -r 'first(keys[] | select(startswith("laptop:"))) // ""' "$users")
-              if [[ -z $login ]]; then
-                login=laptop:$(openssl rand -hex 24)
-                jq --arg login "$login" '. + {($login): ["^localhost:${toString sessionPort}$"]}' "$users" > "$users.new"
-                mv "$users.new" "$users"
-              fi
               link=$(pair http://127.0.0.1:${toString laptopPort})
-              echo "1. On the laptop, once. The tunnel then starts by itself, now and after every login:"
-              echo
-              echo "   (umask 077; mkdir -p ~/.config/sessions-tunnel; echo '$login' > ~/.config/sessions-tunnel/login)"
-              echo
-              echo "2. In the t3code app: Settings, Environments, Add environment. Paste within 15 minutes:"
+              echo "The laptop's tunnel runs by itself. In its t3code app: Settings, Environments, Add environment."
+              echo "Paste this within 15 minutes:"
               echo
               echo "   $link"
               ;;

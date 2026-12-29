@@ -96,14 +96,14 @@ in
             address = "10.210.0.2";
             hostAddress = "10.210.0.1";
             memoryMax = "4G";
-            sshPort = 28;
+            sshPort = fleet.people.alex.boxSshPort;
             uid = 1000;
           };
           sam = {
             address = "10.210.1.2";
             hostAddress = "10.210.1.1";
             memoryMax = "4G";
-            sshPort = 29;
+            sshPort = fleet.people.sam.boxSshPort;
             uid = 1001;
           };
         };

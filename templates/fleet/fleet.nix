@@ -73,12 +73,14 @@ in
 
   people = {
     alex = {
+      boxSshPort = 28;
       claudeCodeOutputStyle = "Explanatory";
       email = alexEmail;
       fleetKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMsyHpUQwkejvCeUBdwHp9TEYHNjNeViVKerOSI6Pi+7";
       matrix = "@alex:${domain}";
     };
     sam = {
+      boxSshPort = 29;
       email = "sam@${domain}";
       fleetKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMXZH8tPygKrtJ4vIMJUcgf363dHHE7VeugQhvR09Ju6";
       matrix = "@sam:${domain}";

@@ -298,11 +298,11 @@ Each needs setting up once per device. In your box:
 
 | Device | Command in the box | What you get |
 |---|---|---|
-| Laptop with the t3code app | `sessions-connect laptop` | one line to run on the laptop and a link to paste into the app |
+| Laptop or desktop with the t3code app | `sessions-connect laptop` | a link to paste into the app |
 | Phone, or any browser | `sessions-connect phone` | a page to sign in to and a one-time link as a QR code |
 
 On a laptop running the fleet's workstation profile, the [tunnel](../sessions-tunnel/README.md) then starts at login and
-reconnects by itself. Run the command again for each new laptop; they share the tunnel login.
+reconnects by itself, over SSH with the box key. Run the command again for each new machine.
 
 The browser page is `https://sessions-PERSON.FLEET_DOMAIN`. It takes the same Kanidm sign-in as the browser page, so
 whoever may open that one may open this one, and admits only PERSON. **Sign in first, then open the pairing link**: a
