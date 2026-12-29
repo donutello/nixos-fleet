@@ -1238,14 +1238,17 @@ def work_question(configuration, workspace, identifier):
         return not request_path.exists()
 
     try:
-        shutil.rmtree(work, ignore_errors=True)
         material = work / "material"
-        material.mkdir(parents=True, mode=0o700)
-        questions.copy_material(runner.project, request["sees"], material, runner.git)
-        # What the answer is compared with stays out of the session's reach.
-        shutil.copytree(material, work / "original")
-        (material / ".agentq").mkdir()
-        (material / ".agentq" / "question.md").write_text(request["brief"], encoding="utf-8")
+        # A box that restarts mid-answer leaves the folder and the session's replies; the session goes on from there.
+        replies = sorted(work.glob("reply-*.log"))
+        if not replies:
+            shutil.rmtree(work, ignore_errors=True)
+            material.mkdir(parents=True, mode=0o700)
+            questions.copy_material(runner.project, request["sees"], material, runner.git)
+            # What the answer is compared with stays out of the session's reach.
+            shutil.copytree(material, work / "original")
+            (material / ".agentq").mkdir()
+            (material / ".agentq" / "question.md").write_text(request["brief"], encoding="utf-8")
 
         offer = {
             "id": identifier,
@@ -1261,7 +1264,12 @@ def work_question(configuration, workspace, identifier):
                 raise Withdrawn
         agent = runner.store.configuration.get("roleAgents", {}).get(request["role"]) or "opencode"
         prompt = questions.prompt(request)
-        session_id = None
+        # A shutdown can leave a later reply that names no session.
+        found = (runner.parse_reply(agent, reply, 1)["session_id"] for reply in reversed(replies))
+        session_id = next((name for name in found if name), None)
+        resumed = session_id is not None
+        if resumed:
+            prompt = "You were cut off. Go on where you were, and answer.\n\n" + prompt
         broken = 0
         answers = 0
         while answers < 2:
@@ -1271,8 +1279,12 @@ def work_question(configuration, workspace, identifier):
                 broken += 1
                 if broken == 5:
                     raise RunError("the model's reply broke off five times: " + reply["text"][-500:])
+                if resumed:
+                    # The old session can't be taken up; start over.
+                    session_id, prompt, resumed = None, questions.prompt(request), False
                 time.sleep(30)
                 continue
+            resumed = False
             answers += 1
             answer, faults = questions.check_answer(reply["answer"], request["answer"], work / "original")
             if answers == 1:
