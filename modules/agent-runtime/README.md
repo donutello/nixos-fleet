@@ -80,7 +80,8 @@ in its answer instead. The [devbox approval procedure](../devbox/README.md#appro
 
 `agent-runtime-install.service` runs whenever the box starts, before agent sessions start. It creates missing state
 directories and a missing `me.md`, and copies a login file Claude Code left in the home folder to `~/.claude`, where
-`CLAUDE_CONFIG_DIR` keeps it now. No separate first-run installation command is needed.
+`CLAUDE_CONFIG_DIR` keeps it now. It also starts t3code's "Add project" folder browser in the workspace, unless a
+folder has been chosen under Settings, Threads. No separate first-run installation command is needed.
 
 A host configuration switch deliberately leaves a running box alone. New agents or managed settings take effect at the
 box's next deliberate restart, using the ordinary [box restart procedure](../devbox/README.md#restart-a-box). Do not

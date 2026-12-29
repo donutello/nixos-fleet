@@ -78,6 +78,21 @@ def run_process(
     return result
 
 
+def default_project_folder(configuration):
+    """Starts t3code's folder browser where the projects are, not in the home folder, unless someone chose a folder."""
+    settings = Path(configuration["home"]) / ".t3" / "userdata" / "settings.json"
+    try:
+        values = json.loads(settings.read_text(encoding="utf-8")) if settings.exists() else {}
+    except ValueError:
+        return
+    if "addProjectBaseDirectory" in values:
+        return
+    settings.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    temporary = settings.with_name("settings.json.new")
+    temporary.write_text(json.dumps({**values, "addProjectBaseDirectory": configuration["workspace"]}), encoding="utf-8")
+    temporary.replace(settings)
+
+
 def install(configuration):
     for value in configuration["statePaths"]:
         Path(value).mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -93,6 +108,8 @@ def install(configuration):
     current = Path(configuration["home"]) / ".claude" / ".claude.json"
     if previous.is_file() and not current.exists():
         shutil.copy2(previous, current)
+
+    default_project_folder(configuration)
 
 
 def check_managed_files(configuration):
