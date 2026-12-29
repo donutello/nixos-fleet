@@ -30,6 +30,12 @@ let
           type = lib.types.attrsOf lib.types.str;
         };
 
+        everywhere = lib.mkOption {
+          default = false;
+          description = "Whether opencode has the server in any folder, not only in a project that selects it.";
+          type = lib.types.bool;
+        };
+
         launcher = lib.mkOption {
           description = "The package providing this entry's mcp-<name> command.";
           readOnly = true;
