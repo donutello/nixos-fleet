@@ -52,6 +52,9 @@ The body contains:
 
 A delegated ticket is one small, checkable piece: one edit or one finding, small enough for a handful of tool calls. A design choice, a question of taste or work no command can check remains with the caller. The caller decides; the delegated session applies that decision.
 
+A question is withdrawn by removing its request from `agentq/questions/`: its worker stops the session, or leaves the
+queue, and writes no result.
+
 ### Planning fields
 
 | Field | Meaning |

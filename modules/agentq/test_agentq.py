@@ -7,6 +7,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 
 HERE = Path(__file__).resolve().parent
@@ -149,6 +151,29 @@ class Tickets(unittest.TestCase):
         self.agentq("replan", identifier)
         self.agentq("run", "--once", steps=["echo x > app/c", "rm app/c; echo two >> app/a"])
         self.assertTrue(self.state(identifier)["waiting-for-review"])
+
+    def test_a_withdrawn_question_stops_its_session(self):
+        questions = self.workspace / "agentq" / "questions"
+        questions.mkdir(parents=True)
+        request = questions / "question-1.json"
+        request.write_text(
+            json.dumps({"sees": ["spec.md"], "brief": "?", "answer": "text", "priority": 2, "asked": 0, "role": "r"})
+        )
+        started = self.root / "started"
+        # The test's own helper runs the service once, which waits for the worker it spawned.
+        service = threading.Thread(
+            target=self.agentq, args=("run", "--once"), kwargs={"steps": [f"echo $PPID > {started}; sleep 60"]}
+        )
+        service.start()
+        deadline = time.monotonic() + 20
+        while not (started.exists() and started.read_text()) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        request.unlink()
+        service.join(20)
+        self.assertFalse(service.is_alive(), "the worker went on")
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(started.read_text()), 0)
+        self.assertFalse((questions / "question-1.result.json").exists())
 
     def test_dependencies_pass_between_both_programs(self):
         first, second = self.ticket("true"), self.ticket("true")

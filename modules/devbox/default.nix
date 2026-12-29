@@ -85,6 +85,9 @@ let
       ]
       ++ cfg.containerModules;
 
+      # The limit sits on the host's unit for the box, so inside it `free` and the cgroup show the host's memory.
+      environment.etc."devbox/memory-max".text = "${box.memoryMax}\n";
+
       boot.tmp = {
         cleanOnBoot = true;
         useTmpfs = true;

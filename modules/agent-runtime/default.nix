@@ -261,12 +261,12 @@ let
                       "image"
                     ];
                     output = [ "text" ];
-                    # A session starts without a level, which the server reads as medium.
+                    # The server refuses any other level; see vllm-main-model's README. A session that names none is served too.
                     reasoning = {
                       effort = [
                         "low"
-                        "medium"
-                        "xhigh"
+                        "high"
+                        "max"
                       ];
                       supported = true;
                     };
