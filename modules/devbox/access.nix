@@ -201,6 +201,8 @@ let
         ProtectSystem = "strict";
         Restart = "always";
         RestartSec = 2;
+        # socat leaves with this when it is stopped, as it is with the box: not a failure to tell anyone about.
+        SuccessExitStatus = 143;
       };
       wantedBy = [ "multi-user.target" ];
     };

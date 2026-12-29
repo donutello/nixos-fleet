@@ -135,6 +135,8 @@ in
           CapabilityBoundingSet = "";
           DynamicUser = true;
           ExecStart = "${lib.getExe pkgs.socat} TCP4-LISTEN:17252,bind=127.0.0.1,reuseaddr,fork TCP4:${cfg.officeAddress}:17252";
+          # socat leaves with this when it is stopped, as it is after lending hours: not a failure.
+          SuccessExitStatus = 143;
           # Closing the whole forwarding cgroup also disconnects accepted requests at the end of lending hours.
           KillMode = "control-group";
           NoNewPrivileges = true;
