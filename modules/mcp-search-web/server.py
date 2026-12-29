@@ -32,6 +32,11 @@ ENGINES = {
     "google": "https://www.google.com/search?hl=en&q={}",
     "yandex": "https://ya.ru/search/?text={}",
 }
+# An engine's captcha can be served from any of its names.
+ENGINE_HOSTS = {
+    "google": re.compile(r"(^|\.)google\."),
+    "yandex": re.compile(r"(^|\.)(ya|yandex)\."),
+}
 # Call seconds, queries per round, pages per round, and follow-up rounds.
 DEPTHS = {
     "quick": (120, 3, 4, 0),
@@ -142,10 +147,12 @@ class Page:
 
 
 class Walled(Exception):
-    def __init__(self, engine: str, url: str):
+    def __init__(self, engine: str, url: str, tab: str | None = None):
         super().__init__(f"{engine} presented a captcha")
         self.engine = engine
         self.url = url
+        # The tab this search opened and left on screen, or None when one was already there.
+        self.tab = tab
 
 
 class Budget:
@@ -172,6 +179,8 @@ class Progress:
 
 class Tab:
     """A short-lived tab in the person's existing Chrome, not a new browser."""
+
+    keep = False
 
     async def __aenter__(self):
         self.http = httpx.AsyncClient(
@@ -200,7 +209,7 @@ class Tab:
     async def __aexit__(self, *_):
         with suppress(Exception):
             await self.ws.close()
-        if self.target and self.target.get("id"):
+        if not self.keep and self.target and self.target.get("id"):
             with suppress(Exception):
                 await self.http.get(f"{CDP}/json/close/{self.target['id']}")
         await self.http.aclose()
@@ -262,6 +271,29 @@ class Tab:
         return bool(WALLED.search(text or ""))
 
 
+async def captcha_on_screen(engine: str) -> str | None:
+    """The address of this engine's captcha, if any session has left one open."""
+    async with httpx.AsyncClient(timeout=CONNECT_SECONDS) as http:
+        response = await http.get(f"{CDP}/json/list")
+        response.raise_for_status()
+    for target in response.json():
+        url = target.get("url", "")
+        if (
+            target.get("type") == "page"
+            and ENGINE_HOSTS[engine].search(urlsplit(url).hostname or "")
+            and WALLED.search(url)
+        ):
+            return url
+    return None
+
+
+async def close_tabs(ids: list[str]) -> None:
+    async with httpx.AsyncClient(timeout=CONNECT_SECONDS) as http:
+        for target in ids:
+            with suppress(Exception):
+                await http.get(f"{CDP}/json/close/{target}")
+
+
 ENGINE = asyncio.Lock()
 PAGE_TABS = asyncio.Semaphore(TABS)
 MODEL = asyncio.Semaphore(1)
@@ -274,6 +306,9 @@ def gateway_token() -> str:
     if not value or b"\n" in value or b"\r" in value:
         raise RuntimeError("The gateway token file must contain one non-empty line")
     return value.decode("ascii")
+
+
+WAIT = "Do not search again until they say it is solved."
 
 
 async def captcha_notice() -> str:
@@ -293,11 +328,11 @@ async def captcha_notice() -> str:
         log.warning("the captcha notice failed: %r", error)
     else:
         if done.returncode == 0:
-            return f"The person was notified to solve the captcha at {BROWSER_PAGE}."
+            return f"The person was notified to solve the captcha at {BROWSER_PAGE}. {WAIT}"
         log.warning("the captcha notice failed: %s", done.stderr.strip())
     return (
         f"The notice hook failed. Ask the person to solve the captcha at "
-        f"{BROWSER_PAGE}, then ask again."
+        f"{BROWSER_PAGE}. {WAIT}"
     )
 
 
@@ -360,6 +395,8 @@ async def engine_results(
                     - time.monotonic(),
                 )
             )
+            if url := await captcha_on_screen(engine):
+                raise Walled(engine, url)
             async with Tab() as tab:
                 await tab.open(
                     ENGINES[engine].format(quote_plus(query)),
@@ -367,7 +404,12 @@ async def engine_results(
                     settle=False,
                 )
                 if await tab.walled():
-                    raise Walled(engine, await tab.eval("location.href") or "")
+                    url = await tab.eval("location.href") or ""
+                    # Closing it would leave the person nothing to solve.
+                    tab.keep = True
+                    with suppress(Exception):
+                        await tab.call("Page.bringToFront")
+                    raise Walled(engine, url, tab.target["id"])
                 found = await tab.eval(RESULTS) or []
             return [
                 Hit(item["url"], item["title"], item["text"]) for item in found
@@ -580,6 +622,7 @@ async def research(
     sources: list[tuple[Page, str]] = []
     successful_engines: set[str] = set()
     walled_engines: dict[str, str] = {}
+    captcha_tabs: list[str] = []
     unread = empty = known = 0
     missing = captcha = ""
 
@@ -618,6 +661,8 @@ async def research(
                 results.append((query["query"], hits))
             except Walled as wall:
                 walled_engines[wall.engine] = wall.url
+                if wall.tab:
+                    captcha_tabs.append(wall.tab)
             except (
                 TimeoutError,
                 OSError,
@@ -628,7 +673,13 @@ async def research(
                 log.warning("search %r failed: %r", query["query"], error)
 
         if not successful_engines and set(walled_engines) == set(ENGINES):
-            captcha = await captcha_notice()
+            if captcha_tabs:
+                captcha = await captcha_notice()
+                captcha_tabs = []
+            else:
+                captcha = (
+                    f"A captcha is still waiting for the person at {BROWSER_PAGE}. {WAIT}"
+                )
             break
 
         hits = [hit for hit in fuse(results) if hit.key not in picked][:30]
@@ -701,6 +752,9 @@ async def research(
         ][:count]
         if complete or not queries:
             break
+
+    # Search still works without these engines, so nobody is asked to solve them.
+    await close_tabs(captcha_tabs)
 
     if missing and len(sources) > known:
         missing = ""
