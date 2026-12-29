@@ -27,6 +27,13 @@ system is read-only except for the workspace root, the box's `/tmp` and the prog
 limits **writes**, not reads or network connections. A box is a container, so the jail can't mount a `/proc` of its own
 and the session sees the box's other processes.
 
+### Models in a box
+
+opencode offers the fleet's main model as the `fleet` provider. A fleet adds a model on a machine that a box reaches
+only through a SOCKS5 proxy with `homelab.remoteModels.<provider>` in a box module; `remote-models.nix` says what each
+option is. The box listens on the loopback port and passes each connection through the proxy, so nothing new is routed.
+The server's API key is a file the fleet puts in the box.
+
 ### opencode refuses instead of asking
 
 opencode's managed permissions deny every file or command outside its session folder. The refusal is immediate: nobody
