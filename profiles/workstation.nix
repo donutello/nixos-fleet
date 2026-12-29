@@ -21,6 +21,7 @@ in
   imports = [
     ./desktop.nix
     ../modules/agent-programs.nix
+    ../modules/sessions-tunnel
   ];
 
   environment.systemPackages = with pkgs; [
