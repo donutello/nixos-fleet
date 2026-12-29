@@ -191,21 +191,21 @@ class SocketListener:
             ).start()
 
     def _handle(self, connection):
-        try:
-            with connection:
+        with connection:
+            try:
                 payload = receive_request(connection)
                 response = self.callback(peer_uid(connection), payload)
-        except (PingError, UnicodeError, ValueError) as error:
-            response = {"error": str(error), "status": "refused"}
-        except Exception as error:
-            print(f"agent-pings request failed: {error}", file=sys.stderr, flush=True)
-            response = {"error": "internal request failure", "status": "refused"}
-        try:
-            connection.sendall(
-                json.dumps(response, ensure_ascii=False, sort_keys=True).encode("utf-8")
-            )
-        except (ConnectionError, OSError):
-            pass
+            except (PingError, UnicodeError, ValueError) as error:
+                response = {"error": str(error), "status": "refused"}
+            except Exception as error:
+                print(f"agent-pings request failed: {error}", file=sys.stderr, flush=True)
+                response = {"error": "internal request failure", "status": "refused"}
+            try:
+                connection.sendall(
+                    json.dumps(response, ensure_ascii=False, sort_keys=True).encode("utf-8")
+                )
+            except (ConnectionError, OSError):
+                pass
 
     def close(self):
         current = self.socket
