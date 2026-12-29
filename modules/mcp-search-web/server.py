@@ -311,6 +311,27 @@ async def captcha_on_screen(engine: str) -> str | None:
     return None
 
 
+# The captcha tabs this session left open, by ID.
+HELD: set[str] = set()
+
+
+async def close_solved_tabs() -> None:
+    """Closes a tab left for the person once its captcha is gone; nothing else would."""
+    if not HELD:
+        return
+    async with httpx.AsyncClient(timeout=CONNECT_SECONDS) as http:
+        response = await http.get(f"{CDP}/json/list")
+        response.raise_for_status()
+        urls = {target["id"]: target.get("url", "") for target in response.json()}
+        for target in list(HELD):
+            if target in urls and WALLED.search(urls[target]):
+                continue
+            HELD.discard(target)
+            if target in urls:
+                with suppress(httpx.HTTPError):
+                    await http.get(f"{CDP}/json/close/{target}")
+
+
 ENGINE = asyncio.Lock()
 PAGE_TABS = asyncio.Semaphore(TABS)
 MODEL = asyncio.Semaphore(1)
@@ -406,6 +427,7 @@ async def captcha_solved(deadline: float, progress: Progress) -> bool:
         await asyncio.sleep(CAPTCHA_POLL)
         for engine in waiting:
             if not await captcha_on_screen(engine):
+                await close_solved_tabs()
                 return True
     return False
 
@@ -425,6 +447,7 @@ async def engine_results(
                     - time.monotonic(),
                 )
             )
+            await close_solved_tabs()
             if url := await captcha_on_screen(engine):
                 raise Walled(engine, url)
             async with Tab() as tab:
@@ -437,6 +460,9 @@ async def engine_results(
                     url = await tab.eval("location.href") or ""
                     # Closing it would leave the person nothing to solve.
                     tab.keep = True
+                    # One known only by the page's text would look solved at once.
+                    if WALLED.search(url):
+                        HELD.add(tab.target["id"])
                     # Only the first captcha comes forward: the person may be busy with it.
                     others = [name for name in ENGINES if name != engine]
                     with suppress(Exception):
