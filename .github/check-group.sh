@@ -8,7 +8,8 @@ named='^(units|router|vpn|mcp)-'
 
 case $group in
   units) selected=$(grep '^units-' <<<"$names") ;;
-  router-and-vpn) selected=$(grep -E '^(router|vpn)-' <<<"$names") ;;
+  router) selected=$(grep '^router-' <<<"$names") ;;
+  vpn) selected=$(grep '^vpn-' <<<"$names") ;;
   mcp) selected=$(grep '^mcp-' <<<"$names") ;;
   rest) selected=$(grep -vE "$named" <<<"$names") ;;
   *)
