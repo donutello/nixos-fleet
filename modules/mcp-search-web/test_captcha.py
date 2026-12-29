@@ -21,6 +21,7 @@ class Chrome:
     def __init__(self):
         self.tabs = {}
         self.opened = 0
+        self.walled = set(server.ENGINES)
 
     def tab(self):
         chrome = self
@@ -40,9 +41,14 @@ class Chrome:
                 chrome.tabs[self.target["id"]] = f"https://{host}/showcaptcha"
 
             async def walled(self):
-                return True
+                return any(
+                    server.ENGINE_HOSTS[name].search(chrome.tabs[self.target["id"]].split("/")[2])
+                    for name in chrome.walled
+                )
 
-            async def eval(self, *_, **__):
+            async def eval(self, expression, *_, **__):
+                if expression == server.RESULTS:
+                    return []
                 return chrome.tabs[self.target["id"]]
 
             async def call(self, *_, **__):
@@ -51,8 +57,7 @@ class Chrome:
         return Tab
 
 
-def test_a_captcha_stays_on_screen_and_is_not_searched_again(monkeypatch):
-    chrome = Chrome()
+def searched_twice(monkeypatch, chrome):
     notices = []
 
     async def on_screen(engine):
@@ -60,8 +65,8 @@ def test_a_captcha_stays_on_screen_and_is_not_searched_again(monkeypatch):
             if server.ENGINE_HOSTS[engine].search(url.split("/")[2]):
                 return url
 
-    async def notice():
-        notices.append(1)
+    async def notice(engines):
+        notices.append(engines)
         return "told"
 
     async def plan(*_, **__):
@@ -83,8 +88,24 @@ def test_a_captcha_stays_on_screen_and_is_not_searched_again(monkeypatch):
         return first, second
 
     first, second = asyncio.run(twice())
+    return first, second, notices
+
+
+def test_a_captcha_stays_on_screen_and_is_not_searched_again(monkeypatch):
+    chrome = Chrome()
+    first, second, notices = searched_twice(monkeypatch, chrome)
     assert len(chrome.tabs) == len(server.ENGINES)
     assert chrome.opened == len(server.ENGINES)
     assert len(notices) == 1
-    assert "told" in first
+    assert "told" in first and server.WAIT in first
     assert "still waiting" in second
+
+
+def test_one_captcha_stays_open_and_is_told_while_the_other_engine_answers(monkeypatch):
+    chrome = Chrome()
+    chrome.walled = {"google"}
+    first, second, notices = searched_twice(monkeypatch, chrome)
+    assert list(chrome.tabs.values()) == ["https://www.google.com/showcaptcha"]
+    assert notices == [["google"]]
+    assert "told" in first and server.WAIT not in first
+    assert "told" not in second

@@ -147,12 +147,12 @@ class Page:
 
 
 class Walled(Exception):
-    def __init__(self, engine: str, url: str, tab: str | None = None):
+    def __init__(self, engine: str, url: str, new: bool = False):
         super().__init__(f"{engine} presented a captcha")
         self.engine = engine
         self.url = url
-        # The tab this search opened and left on screen, or None when one was already there.
-        self.tab = tab
+        # Whether this search put the captcha on screen, so the person hasn't heard of it.
+        self.new = new
 
 
 class Budget:
@@ -287,13 +287,6 @@ async def captcha_on_screen(engine: str) -> str | None:
     return None
 
 
-async def close_tabs(ids: list[str]) -> None:
-    async with httpx.AsyncClient(timeout=CONNECT_SECONDS) as http:
-        for target in ids:
-            with suppress(Exception):
-                await http.get(f"{CDP}/json/close/{target}")
-
-
 ENGINE = asyncio.Lock()
 PAGE_TABS = asyncio.Semaphore(TABS)
 MODEL = asyncio.Semaphore(1)
@@ -311,9 +304,9 @@ def gateway_token() -> str:
 WAIT = "Do not search again until they say it is solved."
 
 
-async def captcha_notice() -> str:
+async def captcha_notice(engines: list[str]) -> str:
     message = (
-        "Every web search engine presented a captcha. "
+        f"Web search hit a captcha ({', '.join(engines)}). "
         f"Please solve it in the shared Chrome: {BROWSER_PAGE}"
     )
     try:
@@ -328,11 +321,11 @@ async def captcha_notice() -> str:
         log.warning("the captcha notice failed: %r", error)
     else:
         if done.returncode == 0:
-            return f"The person was notified to solve the captcha at {BROWSER_PAGE}. {WAIT}"
+            return f"The person was notified to solve the captcha at {BROWSER_PAGE}."
         log.warning("the captcha notice failed: %s", done.stderr.strip())
     return (
         f"The notice hook failed. Ask the person to solve the captcha at "
-        f"{BROWSER_PAGE}. {WAIT}"
+        f"{BROWSER_PAGE}."
     )
 
 
@@ -409,7 +402,7 @@ async def engine_results(
                     tab.keep = True
                     with suppress(Exception):
                         await tab.call("Page.bringToFront")
-                    raise Walled(engine, url, tab.target["id"])
+                    raise Walled(engine, url, new=True)
                 found = await tab.eval(RESULTS) or []
             return [
                 Hit(item["url"], item["title"], item["text"]) for item in found
@@ -622,7 +615,7 @@ async def research(
     sources: list[tuple[Page, str]] = []
     successful_engines: set[str] = set()
     walled_engines: dict[str, str] = {}
-    captcha_tabs: list[str] = []
+    new_walls: list[str] = []
     unread = empty = known = 0
     missing = captcha = ""
 
@@ -661,8 +654,8 @@ async def research(
                 results.append((query["query"], hits))
             except Walled as wall:
                 walled_engines[wall.engine] = wall.url
-                if wall.tab:
-                    captcha_tabs.append(wall.tab)
+                if wall.new:
+                    new_walls.append(wall.engine)
             except (
                 TimeoutError,
                 OSError,
@@ -672,14 +665,14 @@ async def research(
             ) as error:
                 log.warning("search %r failed: %r", query["query"], error)
 
+        # Told before the model calls below, which can fail and leave the tab unannounced.
+        if new_walls:
+            captcha = await captcha_notice(new_walls)
+            new_walls = []
+
         if not successful_engines and set(walled_engines) == set(ENGINES):
-            if captcha_tabs:
-                captcha = await captcha_notice()
-                captcha_tabs = []
-            else:
-                captcha = (
-                    f"A captcha is still waiting for the person at {BROWSER_PAGE}. {WAIT}"
-                )
+            waiting = f"A captcha is still waiting for the person at {BROWSER_PAGE}."
+            captcha = f"{captcha or waiting} {WAIT}"
             break
 
         hits = [hit for hit in fuse(results) if hit.key not in picked][:30]
@@ -752,9 +745,6 @@ async def research(
         ][:count]
         if complete or not queries:
             break
-
-    # Search still works without these engines, so nobody is asked to solve them.
-    await close_tabs(captcha_tabs)
 
     if missing and len(sources) > known:
         missing = ""

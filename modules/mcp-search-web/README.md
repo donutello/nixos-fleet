@@ -68,7 +68,7 @@ Live web search has no local replacement. An international outage can therefore 
 
 ## Solve a search captcha
 
-A captcha notice is sent only when no engine succeeded and every engine presented a captcha. The captcha tabs then stay open, and while one is open no session searches that engine again or sends another notice. Solve it, or close its tab. The notice contains the authenticated browser-page link. This is the web tool's standing recovery behaviour, not an agent session's opt-in waiting ping: the server calls the notice hook directly and has no session or ping-mode state.
+A captcha tab stays open and a notice is sent, also when another engine still answers. While the tab is open no session searches that engine again or sends another notice for it. Solve it, or close its tab. The notice contains the authenticated browser-page link. This is the web tool's standing recovery behaviour, not an agent session's opt-in waiting ping: the server calls the notice hook directly and has no session or ping-mode state.
 
 To recover:
 
