@@ -108,8 +108,10 @@ in
       ];
     };
 
-    # Steam makes the pad a game sees through uinput. The guest's user needs the same group, which has one fixed number.
+    # Steam makes the pad a game sees through uinput. The guest's user needs the same group, and NixOS reserves it no
+    # number, so server and guest both pin this one.
     hardware.uinput.enable = lib.mkIf run true;
+    users.groups.uinput = lib.mkIf run { gid = 380; };
 
     # A game opens its pad itself, and the server's grant to whoever sits at it doesn't reach the container's user.
     services.udev.extraRules = lib.mkIf run ''

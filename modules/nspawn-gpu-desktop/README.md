@@ -271,8 +271,8 @@ people who are also trusted with the consequence of server-root compromise. Rein
 sufficient response to a guest-root compromise.
 
 A gamepad's input nodes are open to every user of the server, so the desktop's user can use it without being able to read
-the keyboard. For Steam Input, which makes its own pad through `uinput`, the guest sets `hardware.uinput.enable` and puts its user in the
-`uinput` group. That user's programs can then type and click as if they were a person at the server.
+the keyboard. For Steam Input, which makes its own pad through `uinput`, the guest sets `hardware.uinput.enable`, gives the `uinput`
+group number 380 as the server does, and puts its user in it. That user's programs can then type and click as if they were a person at the server.
 `hidraw` nodes are not passed in, so what a game does only through them is missing.
 
 Devices plugged in while the desktop runs reach it through `desktop-hotplug-relay`, which repeats the host's udev messages in
