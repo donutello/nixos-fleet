@@ -372,6 +372,30 @@ let
       };
     };
 
+  # A browser asks for these without the sign-in's cookie, and without them a phone can't install the page as an app.
+  # Each goes on under its fixed name: forwarding what the client wrote would let a crafted path through to other routes.
+  installFiles = port: {
+    locations = lib.listToAttrs (
+      map
+        (
+          file:
+          lib.nameValuePair "= /${file}" {
+            extraConfig = ''
+              limit_except GET { deny all; }
+            '';
+            proxyPass = "http://127.0.0.1:${toString port}/${file}";
+          }
+        )
+        [
+          "apple-touch-icon.png"
+          "favicon-32x32.png"
+          "icon-192x192.png"
+          "icon-512x512.png"
+          "manifest.webmanifest"
+        ]
+    );
+  };
+
   sessionProxyPorts = lib.mapAttrsToList (
     person: _: accessByPerson.${person}.sessionProxyPort
   ) cfg.boxes;
@@ -415,8 +439,8 @@ in
             '';
             port = access.browserProxyPort;
           };
-          # The session server runs any command as its person, so a stranger reaches none of its routes: the sign-in
-          # stands in front of all of them. The apps can't pass it and use the tunnel; this is for browsers.
+          # The session server runs any command as its person, so the sign-in stands in front of every route but the few
+          # fixed files installFiles names. The apps can't pass it and use the tunnel; this is for browsers.
           "sessions-${person}" = {
             clientMaxBodySize = "100m";
             extraConfig = ''
@@ -464,7 +488,10 @@ in
 
     services.nginx.virtualHosts = lib.concatMapAttrs (person: _: {
       "${browserName person}.${fleet.domain}" = signInGate accessByPerson.${person}.browserSignInPort;
-      "${sessionsName person}.${fleet.domain}" = signInGate accessByPerson.${person}.sessionSignInPort;
+      "${sessionsName person}.${fleet.domain}" = lib.mkMerge [
+        (signInGate accessByPerson.${person}.sessionSignInPort)
+        (installFiles accessByPerson.${person}.sessionProxyPort)
+      ];
     }) cfg.boxes;
 
     systemd.services = lib.concatMapAttrs (
