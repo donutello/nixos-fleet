@@ -31,7 +31,7 @@ let
       outbounds = [
         {
           obfs.type = "salamander";
-          server = cfg.server;
+          inherit (cfg) server;
           server_ports = [ "20000:50000" ];
           tag = "exit";
           tls = {
