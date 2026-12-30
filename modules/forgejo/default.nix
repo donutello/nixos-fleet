@@ -139,7 +139,11 @@ in
     };
 
     systemd.services.forgejo-sign-in = {
-      after = [ "forgejo.service" ];
+      # Without a network the sign-in host's name doesn't resolve yet, and the first try alerts.
+      after = [
+        "forgejo.service"
+        "network-online.target"
+      ];
       description = "Provision Forgejo's Kanidm sign-in source";
       environment = {
         FORGEJO_CUSTOM = cfg.customDir;
@@ -162,6 +166,7 @@ in
         User = cfg.user;
       };
       wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
     };
   };
 }

@@ -85,8 +85,9 @@ in
       ExecStart = "${connect} %u ${key}";
       Restart = "on-failure";
       RestartSec = 10;
-      # Back off where nothing will change by itself, as with a key that isn't loaded.
-      RestartMaxDelaySec = 300;
+      # Back off where nothing will change by itself, as with a key that isn't loaded, but not so far that the app
+      # stays cut off long after a restarted server is back.
+      RestartMaxDelaySec = 30;
       RestartSteps = 5;
     };
     unitConfig.ConditionPathExists = key;
