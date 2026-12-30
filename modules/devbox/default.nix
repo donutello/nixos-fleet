@@ -70,6 +70,8 @@ let
   boxAddresses = lib.concatStringsSep ", " (lib.mapAttrsToList (_: box: box.address) cfg.boxes);
   hostAddresses = lib.concatStringsSep ", " (lib.mapAttrsToList (_: box: box.hostAddress) cfg.boxes);
 
+  hostPorts = lib.concatMapStringsSep ", " toString cfg.hostPorts;
+
   nodeFlags = box: "/run/devbox/${box.containerName}.conf";
 
   # A box's agents look at its own host through the login that agent-readonly-ssh gives them there.
@@ -187,6 +189,12 @@ in
       type = lib.types.attrsOf boxType;
       description = "One container per person in fleet.people, with host-supplied addressing, SSH, resource and storage settings.";
     };
+    hostPorts = lib.mkOption {
+      default = [ ];
+      type = lib.types.listOf lib.types.port;
+      description = "TCP ports on their host that the boxes may reach besides DNS and the web.";
+    };
+
     containerModules = lib.mkOption {
       default = [ ];
       type = lib.types.listOf lib.types.deferredModule;
@@ -294,6 +302,9 @@ in
       # The host's own firewall drops what it doesn't know, whatever the table below accepts.
       firewall.extraInputRules = ''
         ip saddr { ${boxAddresses} } ip daddr { ${hostAddresses} } meta l4proto { tcp, udp } th dport 53 accept
+        ${lib.optionalString (
+          cfg.hostPorts != [ ]
+        ) "ip saddr { ${boxAddresses} } ip daddr { ${hostAddresses} } tcp dport { ${hostPorts} } accept"}
       '';
 
       nat = {
@@ -317,6 +328,9 @@ in
             iifname "${interface}" tcp dport 53 accept
             iifname "${interface}" udp dport 53 accept
             iifname "${interface}" tcp dport { 80, 443 } accept
+            ${lib.optionalString (
+              cfg.hostPorts != [ ]
+            ) ''iifname "${interface}" tcp dport { ${hostPorts} } accept''}
             ${lib.optionalString agentsLogIn ''iifname "${interface}" tcp dport 22 accept''}
             iifname "${interface}" drop
           '') containerInterfacePatterns}
