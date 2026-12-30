@@ -761,7 +761,14 @@ in
             "network-online.target"
           ];
           requires = [ "dex-login-environment.service" ];
-          serviceConfig.StateDirectory = "dex";
+          serviceConfig = {
+            # Dex exits 2 when it is told to stop, which would alert at every switch that restarts it. A crash exits 2 as
+            # well, so it is started again whatever the status; one that keeps crashing still fails, and alerts.
+            Restart = "always";
+            RestartSec = 5;
+            StateDirectory = "dex";
+            SuccessExitStatus = 2;
+          };
           wants = [ "network-online.target" ];
         };
         dex-login-environment = {
