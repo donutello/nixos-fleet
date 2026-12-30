@@ -72,8 +72,27 @@ constitute an answer-quality evaluation.
 
 ## Provide the local image
 
-The container uses `localhost/main-model:1ebed98-mc2-i` with `pull = "never"`. Nothing builds that tag by itself: build it into
-**rootful** Podman on the model host before the first start, and whenever its image storage has been lost. Without it the unit fails.
+The container uses `localhost/main-model:1ebed98-mc2-i` with `pull = "never"`. Nothing puts that tag there by itself: it has to be in
+**rootful** Podman on the model host before the first start, and again whenever its image storage has been lost. Without it the unit fails.
+
+### Keep a copy
+
+The image can't be built again as it is: Docker Hub no longer has the nightly it starts from. Save it to a disk other than the one that holds
+Podman's storage (about 27 GB), and do it again whenever the tag changes:
+
+```sh
+sudo podman save --output <other disk>/main-model-1ebed98-mc2-i.tar localhost/main-model:1ebed98-mc2-i
+```
+
+To bring it back:
+
+```sh
+sudo podman load --input <other disk>/main-model-1ebed98-mc2-i.tar
+```
+
+### Build it
+
+This is how the image was made, and where to start from for a new one.
 
 It is vLLM's nightly image of one commit with the files of
 [ninjas28/Mistral5-vLLM-CMP170HX](https://github.com/ninjas28/Mistral5-vLLM-CMP170HX) copied over it, a port to these cards that replaces only
