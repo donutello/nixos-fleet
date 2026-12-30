@@ -10,6 +10,7 @@
 
     modules.agent-programs
     modules.bcachefs-tpm-unlock
+    modules.devbox-abroad-proxy
     modules.devbox-sites-login
     modules.mcp-drive-browser
     modules.mcp-file-ticket
@@ -36,6 +37,12 @@
   disko.devices.disk.main.content.partitions.swap.content.randomEncryption = true;
 
   homelab = {
+    devbox.abroadProxy = {
+      credentialsFile = "/run/agenix/abroad-proxy-login";
+      publicKeySha256 = fleet.vpn.upstreamPublicKeySha256;
+      server = "192.0.2.1";
+    };
+
     agentBrowser = {
       cdpUrl = "http://127.0.0.1:9222";
       pageUrl = "https://browser.${fleet.agentSites.domain}/vnc.html";
