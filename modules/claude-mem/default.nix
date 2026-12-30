@@ -23,6 +23,11 @@ let
       # Leaving the summary switch unset preserves the Stop-hook summary while tool observations stay off.
       managedEnvironment = {
         CLAUDE_MEM_DISABLE_OBSERVATION = "1";
+        # With the worker's address set, "auto" takes it for another machine's, and without an upload token a reply's
+        # summary is then dropped in silence, loopback or not.
+        CLAUDE_MEM_HOOK_SPOOL_TRANSPORT = "filesystem";
+        # A session's start otherwise shows an advertisement and two pointers; the agent's own line stays.
+        CLAUDE_MEM_CONTEXT_SHOW_TERMINAL_OUTPUT = "false";
         # Usage reporting is otherwise on by default; the standard switch covers other programs too.
         CLAUDE_MEM_TELEMETRY = "0";
         DO_NOT_TRACK = "1";

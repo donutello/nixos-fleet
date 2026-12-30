@@ -94,6 +94,12 @@ stdenvNoCC.mkDerivation {
       --replace-fail 'await Vo("/api/sessions/observations"' \
         'process.env.CLAUDE_MEM_DISABLE_OBSERVATION||await Vo("/api/sessions/observations"'
 
+    # The hooks call the packaged command by name, so it shadowing the launcher the installer compiles is as meant, and
+    # no sign that memory is off.
+    substituteInPlace "$out/lib/claude-mem/plugin/scripts/ensure-launcher.cjs" \
+      --replace-fail 'Lr(n,t)?null:{reason:' \
+        "Lr(n,t)||(0,y.realpathSync)(n)===\"$out/bin/claude-mem\"?null:{reason:"
+
     # Background replacement would bypass the package pin, and local memory needs no anonymous reporting.
     makeWrapper ${nodejs}/bin/node "$out/bin/claude-mem" \
       --add-flags "$out/lib/claude-mem/dist/npx-cli/index.js" \
