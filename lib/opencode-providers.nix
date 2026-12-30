@@ -71,5 +71,14 @@ in
     inherit (remote) keyFile model;
     name = remote.description;
     output = remote.outputTokens;
+    # Declared none, opencode offers levels of its own, which the server may refuse.
+    reasoning =
+      if remote.reasoningEfforts or [ ] == [ ] then
+        null
+      else
+        {
+          effort = remote.reasoningEfforts;
+          supported = true;
+        };
   }
 ) remoteModels

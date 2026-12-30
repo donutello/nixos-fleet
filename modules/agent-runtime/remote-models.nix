@@ -46,6 +46,11 @@ in
             description = "The server's port, and the one the box listens on.";
             type = lib.types.port;
           };
+          reasoningEfforts = lib.mkOption {
+            default = [ ];
+            description = "The thinking levels the server takes. Empty leaves them to opencode.";
+            type = lib.types.listOf lib.types.str;
+          };
           proxy = lib.mkOption {
             description = "The SOCKS5 proxy, as host:port.";
             type = lib.types.str;
