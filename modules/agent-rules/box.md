@@ -75,11 +75,6 @@ There is no apt, dnf or brew here, and project software is not installed box-wid
 - `mcp-<name>` starts a tool server over standard input and output, not a network listener. In `.agents/mcp.json`, map
   a server name to `true` or `false`; omitted servers keep their box defaults. Run `project refresh` after changing
   the selection and restart the agent to reconnect its servers.
-- `search-web` and `drive-browser` share the box's Chrome. Ask the first a complete question rather than
-  stuffing it with keywords. If every search route presents a captcha, wait for the person instead of bypassing it.
-  Do not use the shared debugging browser for general browsing.
-- Use `look` as its rules here direct, but look at the decisive picture yourself before calling visual
-  work done or when a wrong answer would be costly.
 - `nix flake init -t templates#<name>` gives a folder its tools: `minimal`, `node`, `python`, `python-cuda` or `rust`.
 - When a person asks to be pinged, they enable it with `agent-ping on <thread>` in a terminal. Then
   `agent-ping wait "<question>"` posts the question and waits, `agent-ping continue` posts it and goes on, and

@@ -83,9 +83,9 @@ The `[memory]` settings are:
 | `history` | How many recent observations feed an established estimate. |
 
 The daemon measures the worker's whole process tree, including anonymous and shared-memory resident pages. After three
-recorded observations, it uses the largest of the retained recent peaks. The lease's estimate remains reserved until
-the daemon has observed the running process tree. Current use is the box cgroup's `memory.current`, not the model
-host's or physical machine's free memory.
+recorded observations, it uses the largest of the retained recent peaks. The lease's estimate remains reserved until the
+daemon has observed the running process tree. Current use is the box cgroup's `memory.current` less the file cache the
+kernel can give back, not the model host's or physical machine's free memory.
 
 A worker must send the PID whose descendants run its sessions. Reusing a PID does not restore an old lease: the daemon
 also records the process's start time.
@@ -161,8 +161,9 @@ Without `--retry-after`, the delay is zero. Each report halves that pool's admis
 cap and retry deadline. The report does not contact the provider. The same command is available to an operator
 investigating a provider's rate limit, but should not be used to guess at one.
 
-A reduced cap does not grow back automatically. To reset all learned paid-pool backoff after confirming that the
-recorded state is wrong, stop the service, remove only its paid state, and start it again:
+A reduced cap grows back by one place after each quarter of an hour without another report. To reset all learned
+paid-pool backoff after confirming that the recorded state is wrong, stop the service, remove only its paid state, and
+start it again:
 
 ```sh
 sudo systemctl stop boxq

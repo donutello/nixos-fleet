@@ -120,7 +120,7 @@ agent-memory-check
 The check:
 
 - waits for the managed worker's readiness endpoint;
-- compares the worker's exposed note-taker and telemetry settings with their expected values;
+- compares the note-taker settings the worker exposes with their expected values;
 - runs `claude-mem doctor`;
 - performs a real search, for which no matches is a valid result; and
 - reads the current gateway token and makes a small live request through the configured note-taker endpoint, using
@@ -139,9 +139,9 @@ The host exposes it read-only inside the box at:
 /run/agent-memory/gateway-token
 ```
 
-Only the worker and `agent-memory-check` read it. Agent sessions and MCP search children do not receive the gateway
-API key. Never copy it into `settings.json`, `.env`, shell startup files, project configuration, logs or command
-output.
+Only the worker and `agent-memory-check` are given it, and agent sessions and MCP search children get no gateway API key
+from it. The file is mounted into the box and belongs to its person, though, so a session running as them could read it.
+Never copy it into `settings.json`, `.env`, shell startup files, project configuration, logs or command output.
 
 There is one current token per person. Each gateway's `ai-gateway-auth.service` snapshots and reads its tokens at
 process start. The memory worker likewise reads its copy at process start; only the check re-reads the file on every

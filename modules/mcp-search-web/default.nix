@@ -42,6 +42,7 @@ in
       ];
 
       enabledByDefault = true;
+      rules = ./rules.md;
 
       environment = {
         # Chrome's PDF viewer exposes no text; pdftotext reads the bytes fetched by the tab.

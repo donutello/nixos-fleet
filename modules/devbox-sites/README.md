@@ -130,8 +130,9 @@ the site. It doesn't answer for files whose names start with a dot, and it has n
 The command refuses a folder that holds `.git`, `.env`, `.envrc`, `.direnv`, `.venv` or `node_modules`, since a site serves
 its whole tree.
 
-A later push atomically replaces only the pushed tree. It does not replace or empty the database or kept files. A
-push after `site give` starts the site again with that existing data and allocates a port if needed.
+A later push swaps in the new tree as a whole, so no visitor gets half of each, and replaces nothing else. It does not
+replace or empty the database or kept files. A push after `site give` starts the site again with that existing data and
+allocates a port if needed.
 
 A lifetime given with `--for` is a positive integer followed by `s`, `m`, `h`, `d` or `w`. `--keep` and `--for` are
 mutually exclusive. Visibility, viewers and lifetime can be set at push time or changed later without pushing the
@@ -188,7 +189,8 @@ by that key's person.
 The transport is one raw byte stream per connection:
 
 1. Write the complete request to SSH standard input.
-2. Close the request's write side. The box forwards that EOF by shutting down its socket's write side.
+2. Close the request's write side. The box passes on what it read up to there, but keeps its own side towards the site
+   open, so the request has to say `Connection: close`.
 3. Read the response from SSH standard output until the site closes the connection.
 
 The box adds no HTTP parsing, length prefix or other framing. The request also wakes a sleeping site and keeps it awake until
@@ -315,9 +317,10 @@ image, database and register entry. Its existing end time still applies.
 - its name and port from the register; and
 - its nginx route, LAN listener and access entries.
 
-The identity-provider registration is removed before the box's data is deleted; a failed removal is retried rather
-than reported as complete. Nothing of the site remains on the box or in the sites login. People named by the site and
-repository collaborators keep their accounts, because those accounts may serve other sites.
+The identity-provider registration is removed first, then the box's data. If the first fails, the data is deleted all
+the same, and the removal is retried rather than reported as complete. Nothing of the site remains on the box or in the
+sites login. People named by the site and repository collaborators keep their accounts, because those accounts may serve
+other sites.
 
 ## Who may see a site
 

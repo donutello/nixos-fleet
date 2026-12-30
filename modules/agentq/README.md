@@ -128,7 +128,9 @@ After reading the current spec, diff and target files, accept a new plan with:
 agentq --workspace "$PWD" replan <ticket-id>
 ```
 
-Replanning clears the saved session, review approval, failure and merge-block state, resets attempts and stamps fresh fingerprints. It does not reopen or rewrite a closed ticket. `retry` deliberately refuses a ticket whose plan is stale.
+Replanning clears the saved session, review approval, failure and merge-block state, resets attempts and stamps fresh
+fingerprints. It does not reopen or rewrite a closed ticket. `retry` refuses a ticket that is marked for replanning; a
+plan that went stale without being marked is caught when the ticket next runs.
 
 ## Readiness, priorities and claims
 
@@ -140,7 +142,9 @@ A ticket is ready only when:
 
 A dependency on a missing ticket is reported as a dependency error and is never treated as satisfied. Correct the dependency or create the missing ticket.
 
-Two tickets with overlapping Touches do not run concurrently; the later one waits until the earlier work is merged. Non-overlapping tickets can run together, with higher priority first and as many concurrent sessions as `boxq` grants.
+Two tickets with overlapping Touches (the same path, or a folder and something in it) do not run concurrently; the later
+one waits until the earlier work is merged. Non-overlapping tickets can run together, with higher priority first and as
+many concurrent sessions as `boxq` grants.
 
 One session holds a ticket at a time. Claiming is done under a lock before any edit, and the claim is renewed while the session lives. A claim not renewed for an hour expires:
 
@@ -158,13 +162,14 @@ For each admitted ticket, agentq:
 3. Copies the ticket, served spec snapshots and repository path map into the worktree's private `.agentq/` directory.
 4. Starts or resumes the selected agent through `boxq`'s granted model route. The session edits only the declared Touches.
 5. Commits what the session left to the ticket's branch and compares it with the Touches: a change elsewhere counts as a
-   failed Check. Then runs the Check and saves its output.
+   failed Check, without running it. Otherwise runs the Check and saves its output.
 
 A ticket runs only once `agentq replan` has planned it; `agentq status` shows `planned`. A model reply that breaks off midway is retried without consuming a task attempt: that is an interrupted response, not a failed solution. Saved session IDs and the actual worktree allow interrupted work to continue without assuming that the last command completed.
 
 A failed Check goes back to the same session twice, with its output, and then once to a new session that also reads the notes on what was tried. If the fourth Check fails, automatic execution stops and the caller does the task itself after inspecting the evidence. Every attempt leaves a note with its result and the session's own account.
 
-A session that ends without an answer six times in a row, with growing pauses of up to eight minutes, stops the ticket and tells its person: its model is down or its launcher is broken.
+A session that ends without an answer six times in a row, with growing pauses of up to eight minutes (longer if a rate
+limit asks for it), stops the ticket and tells its person: its model is down or its launcher is broken.
 
 Agentq also records, per task `kind`, whether the first attempt passed. Statistics are in `agentq/first-try.json`. When a kind's pass rate falls below half, its person is asked to decide what should handle that kind. Agentq never moves work to another model by itself.
 

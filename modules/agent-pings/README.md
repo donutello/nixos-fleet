@@ -30,7 +30,8 @@ agent-ping off <thread>
 ```
 
 Turning pings off does not answer or cancel pings that already exist. Enabling pings also does not make t3code
-permission requests send alerts: only an explicit agent ping posts a notice.
+permission requests send alerts. Ping mode does not gate `agent-ping notice "<text>"`: the box's own tools call it to
+reach the person, for instance when a web search is stopped by a captcha.
 
 ## Ask a question
 
@@ -61,11 +62,11 @@ different thread does not resolve the ping.
 A new notice requires Matrix. A failed send is reported as an error; it is not reported as delivered, and there is no
 background delivery queue.
 
-For a ping whose ID is already known, `agent-ping await <id>` retries an unsent notice while waiting. `agent-ping collect` also
-retries unsent notices for the current thread before collecting answers. Otherwise, repeat the request after Matrix
-returns. An authentication failure requires credential repair rather than waiting for connectivity.
+For a ping whose ID is already known, `agent-ping await <id>` sends an unsent notice before it waits. `agent-ping
+collect` also retries unsent notices for the current thread before collecting answers. Otherwise, repeat the request
+after Matrix returns. An authentication failure requires credential repair rather than waiting for connectivity.
 
-Retries use the ping's original nonce as the Matrix transaction ID, and the host records the returned event. Retrying
+Retries make the Matrix transaction ID from the ping's original nonce, and the host records the returned event. Retrying
 after a lost response therefore does not intentionally create a second notice.
 
 Once a notice has been sent, Matrix is no longer involved in that ping. The person can answer in t3code, and the agent

@@ -474,9 +474,9 @@ Monitoring rather than Gcore's aggregate-statistics endpoint.
 
 ## State, backups and disk loss
 
-Nothing on the exit host is backed up. The repository and administrator-readable age files contain everything needed
-to recreate the service. The monthly TSV files and `allowance.tsv` are the only usage history; a lost month is gone,
-and a lost allowance file is regenerated only from the surviving current-month counters.
+Nothing on the exit host is backed up. The repository and administrator-readable age files contain everything needed to
+recreate the service. The monthly TSV files and `allowance.tsv` are the only usage history; a lost month is gone, and a
+lost allowance file is regenerated only from the surviving current-month counters and top-ups.
 
 If the disk or VPS is lost:
 

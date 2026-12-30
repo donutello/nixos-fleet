@@ -36,7 +36,8 @@ Each cache entry is an `.npz` archive containing:
 
 The key covers the cache format version, the source's path, size and modification time, the embedding model identifier, and the chunking and query/document prompt settings. It does not include the model file's revision. Consequently, an in-place revision update—or replacing the model behind the same identifier—leaves existing entries acceptable to the server even though their vectors came from the earlier model. Changing the identifier produces new cache keys. To re-index after a model change that retains the identifier, remove the project's cache before searching again.
 
-A changed key produces a new entry; obsolete entries remain until the cache is removed. Publishing an entry never replaces an existing cache file.
+A changed key produces a new entry; obsolete entries remain until the cache is removed. A good entry is never replaced:
+only a missing or damaged one is written.
 
 The archives contain readable copies of source text, not only embeddings, but no gateway token or account database. They are disposable derived data and **are not backed up**. The original files remain the authoritative copies.
 

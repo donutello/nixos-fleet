@@ -39,11 +39,11 @@ available in the hosts' journals.
 
 ## State, backup and Matrix outages
 
-The alert module has no state to back up or restore. `/var/lib/alerts` contains only delivery transaction IDs, duplicate
-suppression and previous hardware observations. It is recreated automatically and starts empty after a reinstall; losing it may
-repeat a currently detected alert, but loses no service data.
+The alert module has no state to back up or restore. `/var/lib/alerts` contains only alerts not yet delivered, delivery
+transaction IDs, duplicate suppression and previous hardware observations. It is recreated automatically and starts
+empty after a reinstall; losing it may repeat a currently detected alert, but loses no service data.
 
-Each delivery retry uses the same Matrix transaction ID, so a lost response does not produce a second post. After the retry
-window, a service-driven post writes the alert and the homeserver's last reply to the posting unit's journal. There is no second
-notification channel or separate catch-up queue: while the configured Matrix homeserver is unavailable, alerts wait in the
-journals.
+Each delivery retry uses the same Matrix transaction ID, so a lost response does not produce a second post. After the
+retry window, a service-driven post writes the alert and the homeserver's last reply to the posting unit's journal.
+There is no second notification channel, and nothing sends old alerts by itself when the homeserver returns: an unsent
+one is posted when the same alert is raised again.

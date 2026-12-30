@@ -276,6 +276,6 @@ status and both cards' fan readings afterwards.
 
 ## State
 
-This feature has no accounts, keys, service data or backups, and there is nothing here to restore. Model images and
-weights belong to the model configuration, are pinned and fetched onto the using server's disk, and are downloaded
-again after a loss rather than backed up.
+This feature has no accounts for people, no keys, service data or backups, and there is nothing here to restore. Model
+images and weights belong to the model configuration, are pinned and fetched onto the using server's disk, and are
+downloaded again after a loss rather than backed up.

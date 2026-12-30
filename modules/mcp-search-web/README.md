@@ -74,7 +74,11 @@ both are used again. The record is `~/.cache/search-web.json`; delete it to end 
 
 ## Solve a search captcha
 
-A captcha tab stays open and a notice is sent, also when another engine still answers. While the tab is open no session searches that engine again or sends another notice for it. Solve it, or close its tab. The notice contains the authenticated browser-page link. This is the web tool's standing recovery behaviour, not an agent session's opt-in waiting ping: the server calls the notice hook directly and has no session or ping-mode state.
+A captcha tab stays open and a notice is sent, also when another engine still answers. While the tab is open no session
+searches that engine again or sends another notice for it. Solve it, or close its tab. This needs a captcha that shows
+in the address; one known only from the page's text just rests the engine for six hours. The notice contains the
+authenticated browser-page link. This is the web tool's standing recovery behaviour, not an agent session's opt-in
+waiting ping: the server calls the notice hook directly and has no session or ping-mode state.
 
 To recover:
 
