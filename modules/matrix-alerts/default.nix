@@ -261,7 +261,12 @@ in
         // afterBoot;
 
         # Reading pending updates is local; fresh metadata arrives only through the refresh job.
-        fwupd-refresh.onSuccess = [ "alert-firmware.service" ];
+        fwupd-refresh = {
+          # A switch stops polkit for a moment, and a refresh that falls into it fails and marks the whole switch failed.
+          after = [ "polkit.service" ];
+          onSuccess = [ "alert-firmware.service" ];
+          wants = [ "polkit.service" ];
+        };
       };
 
       timers.alert-hardware = {
