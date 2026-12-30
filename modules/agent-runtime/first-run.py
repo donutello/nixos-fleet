@@ -93,15 +93,25 @@ def default_project_folder(configuration):
     temporary.replace(settings)
 
 
+def link_personal_file(home, target):
+    """The name people know it by leads to the file; what was there before is kept beside it."""
+    name = home / ".agents" / "me.md"
+    name.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if name.is_symlink():
+        if os.readlink(name) == target:
+            return
+        name.unlink()
+    elif name.exists():
+        if not Path(target).exists():
+            return
+        name.rename(name.with_name("me.md.before-guard"))
+    name.symlink_to(target)
+
+
 def install(configuration):
     for value in configuration["statePaths"]:
         Path(value).mkdir(parents=True, exist_ok=True, mode=0o700)
-    personal = Path(configuration["personalFile"])
-    personal.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if not personal.exists():
-        personal.write_text(
-            "# Personal instructions\n\n## Learnings\n", encoding="utf-8"
-        )
+    link_personal_file(Path(configuration["home"]), configuration["personalFile"])
 
     # A home from before CLAUDE_CONFIG_DIR was set has this file, with the login's account, beside the folder.
     previous = Path(configuration["home"]) / ".claude.json"
@@ -222,6 +232,8 @@ def check_opencode(configuration):
 
 
 def check_jail(configuration):
+    require(not os.access(configuration["personalFile"], os.W_OK), "the box can write the person's instructions")
+
     probe = Path(tempfile.mkdtemp(prefix=".agent-runtime-jail-", dir=configuration["workspace"]))
     script = r"""
 set -eu
@@ -230,7 +242,7 @@ set -eu
 rm -f /tmp/agent-runtime-jail-write
 : > "$HOME/.claude/state-write"
 rm -f "$HOME/.claude/state-write"
-if ( : > "$HOME/.agents/me.md" ) 2>/dev/null; then
+if ( : >> "$HOME/.agents/me.md" ) 2>/dev/null; then
   exit 41
 fi
 if ( : > "$HOME/outside-write" ) 2>/dev/null; then

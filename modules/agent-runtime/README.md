@@ -19,8 +19,8 @@ One of these a person can turn on for their own box: Claude Code's subagents, wi
 the rules leave it to projects whose own instructions ask for it. A project picks the subagents' model in its
 `.claude/settings.json`: `CLAUDE_CODE_SUBAGENT_MODEL` and, to hold every subagent to it, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`.
 
-`~/.agents/me.md` steers every agent in every project, so a new line still waits for its person's approval. For Claude
-Code and Codex that is a rule, not a wall.
+`~/.agents/me.md` steers every agent in every project, so the box mounts it read-only and a change waits for its
+person's approval.
 
 **opencode stays inside its folder.** Its managed permissions and a bubblewrap jail around it both hold it there: the
 system is read-only except for the workspace root, the box's `/tmp` and the programs' own state directories. The jail
@@ -77,19 +77,14 @@ Each instruction file ends with its `## Learnings` list. Do not keep private age
 `CLAUDE.md` or repository-local `.agents` instruction files. claude-mem is searchable session history, not an
 instruction store.
 
-Agents do not write `me.md` themselves. Request one approved line with:
-
-```sh
-approval-request HOST devbox-me-append-PERSON 'ONE NONEMPTY PRINTABLE LINE'
-```
-
-The server, not the requesting agent, appends the line. opencode cannot make that request, so it puts the proposed line
-in its answer instead. The [devbox approval procedure](../devbox/README.md#approvals) owns the approval details.
+Nothing in the box can write `me.md`. The server changes it after an approval; the commands are in the
+[devbox approval procedure](../devbox/README.md#approvals). opencode cannot make that request, so it puts the proposed
+line in its answer instead.
 
 ## Installation, updates and first-run checks
 
 `agent-runtime-install.service` runs whenever the box starts, before agent sessions start. It creates missing state
-directories and a missing `me.md`, and copies a login file Claude Code left in the home folder to `~/.claude`, where
+directories and the `~/.agents/me.md` link, and copies a login file Claude Code left in the home folder to `~/.claude`, where
 `CLAUDE_CONFIG_DIR` keeps it now. It also starts t3code's "Add project" folder browser in the workspace, unless a
 folder has been chosen under Settings, Threads. No separate first-run installation command is needed.
 

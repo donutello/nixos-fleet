@@ -71,17 +71,7 @@ def ensure_symlink(path, target):
 
 
 def personal_file(configuration):
-    return Path(configuration["home"]) / ".agents" / "me.md"
-
-
-def personal_title(configuration):
-    return f"# Personal instructions for {configuration['person']}\n\n## Learnings\n"
-
-
-def ensure_personal_file(configuration):
-    path = personal_file(configuration)
-    if not path.exists():
-        write_text(path, personal_title(configuration))
+    return Path(configuration["personalFile"])
 
 
 def is_workspace(path):
@@ -179,7 +169,6 @@ def install_skills(root, configuration):
 
 def refresh_layout(root, configuration):
     (root / ".agents").mkdir(parents=True, exist_ok=True)
-    ensure_personal_file(configuration)
     ensure_symlink(root / ".agents" / "me.md", str(personal_file(configuration)))
     (root / "tickets" / "done").mkdir(parents=True, exist_ok=True)
     (root / "worktrees").mkdir(exist_ok=True)
@@ -386,6 +375,7 @@ This read-only file is rebuilt by `project refresh`; do not edit it. A lesson be
 when it would make sense to a stranger's clone on another machine. A lesson about this box, workspace or workflow
 belongs in `.agents/workspace.md`. A lesson about {configuration['person']} in every project is requested with
 `approval-request {configuration['host']} {configuration['meVerb']} '<line>'`; agents never edit `.agents/me.md`.
+`devbox-me-replace-{configuration['person']} '<old line>' '<new line>'` and `devbox-me-remove-{configuration['person']} '<line>'` change and drop one.
 Each editable instruction file ends with its `## Learnings` list. Add one concrete line and say where it went."""
     servers, states = selection(root, configuration)
     parts = [header, general]
@@ -614,36 +604,60 @@ def convert(root, configuration):
     print(f"Converted {root}. Its old AGENTS.md is .agents/workspace.md now: take out what the general rules say already.")
 
 
-def append_me(path, owner, line):
-    if not line.strip() or any(
-        ord(character) < 32 or ord(character) == 127 for character in line
-    ):
-        raise ProjectError("the approved learning must be one nonempty printable line")
-    target = Path(path)
-    directory = target.parent
-    directory.mkdir(parents=True, exist_ok=True)
-    account = pwd.getpwnam(owner)
-    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    directory_fd = os.open(directory, directory_flags)
+def printable(line):
+    if not line.strip() or any(ord(character) < 32 or ord(character) == 127 for character in line):
+        raise ProjectError("the approved line must be one nonempty printable line")
+    return line.strip()
+
+
+def personal_text(path, owner):
+    """The person's file, or only its heading while there is none. It runs as root, so no link is followed."""
     try:
-        flags = os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW
-        descriptor = os.open(target.name, flags, 0o644, dir_fd=directory_fd)
+        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
-            os.fchown(descriptor, account.pw_uid, account.pw_gid)
-            os.fchmod(descriptor, 0o644)
-            if os.fstat(descriptor).st_size == 0:
-                os.write(
-                    descriptor,
-                    f"# Personal instructions for {owner}\n\n## Learnings\n".encode(),
-                )
-            elif os.pread(descriptor, 1, os.fstat(descriptor).st_size - 1) != b"\n":
-                os.write(descriptor, b"\n")
-            os.write(descriptor, line.strip().encode("utf-8") + b"\n")
-            os.fsync(descriptor)
+            descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+            with os.fdopen(descriptor, encoding="utf-8") as file:
+                return file.read()
         finally:
-            os.close(descriptor)
-    finally:
-        os.close(directory_fd)
+            os.close(directory)
+    except FileNotFoundError:
+        return f"# Personal instructions for {owner}\n\n## Learnings\n"
+
+
+def write_personal(path, text):
+    """The directory is root's, and the box sees it read-only: only approved commands on the host get here."""
+    partial = path.with_name(f".{path.name}.{os.getpid()}")
+    descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+        os.fchmod(file.fileno(), 0o644)
+        file.write(text)
+        file.flush()
+        os.fsync(file.fileno())
+    partial.replace(path)
+
+
+def seed_me(path, owner, old):
+    """Moves over what the person had in their home, once."""
+    path = Path(path)
+    if not path.exists():
+        write_personal(path, personal_text(Path(old), owner))
+
+
+def append_me(path, owner, line):
+    line = printable(line)
+    text = personal_text(Path(path), owner)
+    write_personal(Path(path), text.removesuffix("\n") + f"\n{line}\n")
+
+
+def change_me(path, owner, old, new):
+    """Replaces the one line that reads `old` with `new`, or removes it when `new` is None."""
+    old = printable(old)
+    lines = personal_text(Path(path), owner).splitlines()
+    found = [number for number, line in enumerate(lines) if line.strip() == old]
+    if len(found) != 1 or old.startswith("#"):
+        raise ProjectError(f"{len(found)} lines read that way; name exactly one line that is not a heading")
+    lines[found[0] : found[0] + 1] = [] if new is None else [printable(new)]
+    write_personal(Path(path), "\n".join(lines) + "\n")
 
 
 def load_configuration(path):
@@ -657,6 +671,7 @@ def load_configuration(path):
         "host",
         "meVerb",
         "person",
+        "personalFile",
         "servers",
         "skills",
         "templates",
@@ -687,14 +702,25 @@ def main():
     convert_command = commands.add_parser("convert", help="give a workspace from before this layout its files")
     convert_command.add_argument("path", nargs="?", default=".")
 
-    append = commands.add_parser("append-me")
-    append.add_argument("path")
-    append.add_argument("owner")
-    append.add_argument("line")
+    for name, arguments in (
+        ("seed-me", ("old",)),
+        ("append-me", ("line",)),
+        ("replace-me", ("old", "new")),
+        ("remove-me", ("old",)),
+    ):
+        command = commands.add_parser(name)
+        for argument in ("path", "owner", *arguments):
+            command.add_argument(argument)
 
     args = parser.parse_args()
+    if args.command == "seed-me":
+        seed_me(args.path, args.owner, args.old)
+        return 0
     if args.command == "append-me":
         append_me(args.path, args.owner, args.line)
+        return 0
+    if args.command in ("replace-me", "remove-me"):
+        change_me(args.path, args.owner, args.old, getattr(args, "new", None))
         return 0
 
     configuration = load_configuration(args.config)

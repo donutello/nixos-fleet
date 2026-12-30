@@ -172,8 +172,8 @@ went:
 
 - A lesson that would make sense in a stranger's clone belongs in that repository's `AGENTS.md`.
 - A lesson about this box, workspace or workflow belongs in `.agents/workspace.md`.
-- A lesson about you in every project belongs in `~/.agents/me.md`, but agents do not write that file themselves. Request the
-  approved command described under [Approvals](#approvals).
+- A lesson about you in every project belongs in `~/.agents/me.md`. Your box only reads that file; it changes through
+  the approved commands described under [Approvals](#approvals).
 
 ### Where agents may write
 
@@ -270,13 +270,19 @@ nonzero. While Matrix is unavailable, the service keeps retrying and requests re
 decision. If the service stops while a command is running, that request fails with an unknown outcome and is not run
 again automatically. A request approved but not yet started runs when the service returns.
 
-To request one new line in your personal instructions, use the importing host's `devbox-me-append-PERSON` verb:
+Your personal instructions live on the server, outside your home, and your box mounts them read-only at
+`/var/lib/devbox-me/me.md`; `~/.agents/me.md` is a link there. Neither you nor an agent can write them from the box.
+Change them one line at a time through these verbs on the importing host:
 
 ```sh
-approval-request HOST devbox-me-append-PERSON 'ONE NONEMPTY PRINTABLE LINE'
+approval-request HOST devbox-me-append-PERSON 'NEW LINE'
+approval-request HOST devbox-me-replace-PERSON 'THE OLD LINE, IN FULL' 'NEW LINE'
+approval-request HOST devbox-me-remove-PERSON 'THE LINE, IN FULL'
 ```
 
-On success, the server—not the agent—appends the line to that person's `me.md`.
+Replace and remove act only when exactly one line, not a heading, reads that way. The first time the server runs this,
+it copies the file from your home; the box sees it after its next restart and keeps your old one as
+`~/.agents/me.md.before-guard`.
 
 Restarting your own box normally uses its Home Assistant button rather than an approval command; see
 [Restart a box](#restart-a-box).
@@ -760,7 +766,7 @@ Important state within the home includes:
 | `~/.local/state/site` | This box's sites push key | Generate a new pair and register its public half |
 | `~/.config/chisel-server/users.json` | Tunnel credentials and forward restrictions | Recreate the entries and rotate client credentials |
 | `~/.config/forge-tools`, `~/.config/gh`, `~/.config/tea` | Everyday forge credentials and client state | Revoke old tokens, issue replacements and log in again |
-| `~/.agents/me.md` | Personal instructions shared by every workspace | Recreate it manually; its loss is accepted |
+| `me/me.md` beside the box's home, on the server | Personal instructions shared by every workspace | Recreate it line by line; its loss is accepted |
 | Other agent caches and indexes | Session-memory support data, code graphs and search caches | Rebuild them from the projects |
 
 The container root also holds generated system files such as the box sshd's host keys. A replacement box can therefore
