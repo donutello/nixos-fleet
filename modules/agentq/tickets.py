@@ -468,7 +468,9 @@ class Workspace:
 
     @staticmethod
     def overlaps(left, right):
-        return bool(set(left.touches) & set(right.touches))
+        """Whether two tickets may change the same file: a folder covers everything in it."""
+        ends = lambda ticket: [touch.rstrip("/") + "/" for touch in ticket.touches]
+        return any(a.startswith(b) or b.startswith(a) for a in ends(left) for b in ends(right))
 
     def ready(self):
         tickets, statuses = self._dependency_map()

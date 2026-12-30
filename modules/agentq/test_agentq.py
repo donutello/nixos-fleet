@@ -9,7 +9,10 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
+
+import tickets
 
 HERE = Path(__file__).resolve().parent
 
@@ -151,6 +154,14 @@ class Tickets(unittest.TestCase):
         self.agentq("replan", identifier)
         self.agentq("run", "--once", steps=["echo x > app/c", "rm app/c; echo two >> app/a"])
         self.assertTrue(self.state(identifier)["waiting-for-review"])
+
+    def test_a_folder_touch_overlaps_what_is_in_it(self):
+        def ticket(*touches):
+            return types.SimpleNamespace(touches=list(touches))
+
+        self.assertTrue(tickets.Workspace.overlaps(ticket("app:src"), ticket("app:src/a.py")))
+        self.assertTrue(tickets.Workspace.overlaps(ticket("app:src/a.py"), ticket("app:src/")))
+        self.assertFalse(tickets.Workspace.overlaps(ticket("app:src"), ticket("app:src-old/a.py", "web:src")))
 
     def test_a_withdrawn_question_stops_its_session(self):
         questions = self.workspace / "agentq" / "questions"

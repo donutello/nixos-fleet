@@ -23,7 +23,11 @@ let
   searchCommandWords = lib.splitString " " searchCommand;
   # Model commands start with the gpu macro. The resident search command's executable is the one exempt from locking.
   searchProgram =
-    if helpers ? embedding && builtins.length searchCommandWords > 1 then
+    if
+      helpers ? embedding
+      && builtins.length searchCommandWords > 1
+      && builtins.head searchCommandWords == "\${gpu}"
+    then
       builtins.elemAt searchCommandWords 1
     else
       null;
