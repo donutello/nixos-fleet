@@ -8,32 +8,15 @@
 let
   cfg = config.homelab.devbox.abroadProxy;
 
-  # The key is put in when the service starts, so it never enters the store.
+  # The login is put in when the service starts, so it never enters the store.
   settings = pkgs.writeText "abroad-proxy.json" (
     builtins.toJSON {
       dns.servers = [
         {
-          detour = "vpn";
-          server = cfg.resolver;
-          tag = "vpn-dns";
-          type = "udp";
-        }
-      ];
-      endpoints = [
-        {
-          address = [ cfg.address ];
-          mtu = 1280;
-          peers = [
-            {
-              address = cfg.server;
-              allowed_ips = [ "0.0.0.0/0" ];
-              persistent_keepalive_interval = 25;
-              port = cfg.serverPort;
-              public_key = cfg.serverPublicKey;
-            }
-          ];
-          tag = "vpn";
-          type = "wireguard";
+          detour = "exit";
+          server = "1.1.1.1";
+          tag = "abroad-dns";
+          type = "https";
         }
       ];
       inbounds = [
@@ -45,9 +28,23 @@ let
         }
       ];
       log.level = "warn";
+      outbounds = [
+        {
+          obfs.type = "salamander";
+          server = cfg.server;
+          server_ports = [ "20000:50000" ];
+          tag = "exit";
+          tls = {
+            certificate_public_key_sha256 = [ cfg.publicKeySha256 ];
+            enabled = true;
+            server_name = "www.google.com";
+          };
+          type = "hysteria2";
+        }
+      ];
       route = {
-        default_domain_resolver = "vpn-dns";
-        final = "vpn";
+        default_domain_resolver = "abroad-dns";
+        final = "exit";
         # A box may not reach a private network through the proxy that it can't reach without it.
         rules = [
           { action = "resolve"; }
@@ -62,35 +59,22 @@ let
 in
 {
   options.homelab.devbox.abroadProxy = {
-    address = lib.mkOption {
+    credentialsFile = lib.mkOption {
       type = lib.types.str;
-      example = "10.0.0.2/32";
-      description = "This host's address as a client of the VPN entrance.";
+      description = "A login to the VPN exit, as a router has it: VPN_AUTHENTICATION and VPN_OBFUSCATION_PASSWORD assignments.";
     };
     port = lib.mkOption {
       default = 3128;
       type = lib.types.port;
       description = "Where the boxes find the proxy on their host.";
     };
-    privateKeyFile = lib.mkOption {
+    publicKeySha256 = lib.mkOption {
       type = lib.types.str;
-      description = "The client's WireGuard private key, without a newline.";
-    };
-    resolver = lib.mkOption {
-      type = lib.types.str;
-      description = "The entrance's address inside the tunnel, which also answers names.";
+      description = "The base64 SHA-256 of the exit certificate's public key.";
     };
     server = lib.mkOption {
       type = lib.types.str;
-      description = "The VPN entrance's public address.";
-    };
-    serverPort = lib.mkOption {
-      type = lib.types.port;
-      description = "The VPN entrance's WireGuard port.";
-    };
-    serverPublicKey = lib.mkOption {
-      type = lib.types.str;
-      description = "The VPN entrance's WireGuard public key.";
+      description = "The VPN exit's public address.";
     };
   };
 
@@ -99,15 +83,21 @@ in
     systemd.services.abroad-proxy = {
       after = [ "network-online.target" ];
       description = "Proxy abroad for the boxes, through the VPN";
+      # Through the environment, since other users can read a command line.
       script = ''
-        ${lib.getExe pkgs.jq} --rawfile key "$CREDENTIALS_DIRECTORY/key" '.endpoints[0].private_key = $key' \
+        login="$CREDENTIALS_DIRECTORY/login"
+        AUTHENTICATION="$(sed -n 's/^VPN_AUTHENTICATION=//p' "$login")"
+        OBFUSCATION="$(sed -n 's/^VPN_OBFUSCATION_PASSWORD=//p' "$login")"
+        export AUTHENTICATION OBFUSCATION
+        test -n "$AUTHENTICATION" && test -n "$OBFUSCATION"
+        ${lib.getExe pkgs.jq} '.outbounds[0].password = env.AUTHENTICATION | .outbounds[0].obfs.password = env.OBFUSCATION' \
           ${settings} > "$RUNTIME_DIRECTORY/config.json"
         exec ${lib.getExe pkgs.sing-box} run -c "$RUNTIME_DIRECTORY/config.json"
       '';
       serviceConfig = {
         CapabilityBoundingSet = "";
         DynamicUser = true;
-        LoadCredential = "key:${cfg.privateKeyFile}";
+        LoadCredential = "login:${cfg.credentialsFile}";
         NoNewPrivileges = true;
         ProtectHome = true;
         ProtectSystem = "strict";
@@ -142,7 +132,7 @@ in
           # Downloads that stall
 
           A foreign download that stops partway or times out while the network otherwise works: fetch it again through the
-          proxy abroad, `curl --proxy "$ABROAD_PROXY" …`. Only then: what goes through it counts against the VPN's allowance.
+          proxy abroad, `curl --proxy "$ABROAD_PROXY" …`. Only then: what goes through it counts against the VPN.
         '')
       ];
     };

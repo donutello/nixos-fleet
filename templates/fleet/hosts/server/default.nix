@@ -38,12 +38,9 @@
 
   homelab = {
     devbox.abroadProxy = {
-      address = "10.0.0.2/32";
-      privateKeyFile = "/run/agenix/abroad-proxy-key";
-      resolver = "10.0.0.1";
+      credentialsFile = "/run/agenix/abroad-proxy-login";
+      publicKeySha256 = fleet.vpn.upstreamPublicKeySha256;
       server = "192.0.2.1";
-      serverPort = 51820;
-      serverPublicKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
     };
 
     agentBrowser = {
