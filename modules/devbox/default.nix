@@ -275,6 +275,8 @@ in
             home = "/home/${person}";
             inherit (box) hostAddress;
             nixDaemonSocket = "/nix/var/nix/daemon-socket/socket";
+            # Mounted read-only (projects.nix): it changes only through an approved command on the host.
+            personalFile = "/var/lib/devbox-me/me.md";
             inherit (cfg) rules;
             inherit (cfg) skills;
             inherit (box) sshPort;

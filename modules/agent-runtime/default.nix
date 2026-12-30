@@ -63,7 +63,7 @@ let
     let
       person = devbox.user;
       inherit (devbox) home workspace;
-      personalFile = "${home}/.agents/me.md";
+      inherit (devbox) personalFile;
 
       agentPackages = pkgs.homelab.agents;
       claudeProgram = lib.getExe (builtins.elemAt agentPackages 0);

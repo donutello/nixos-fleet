@@ -36,9 +36,9 @@ heading and say where it went:
 1. A lesson that would make sense to a stranger who cloned the repository on another machine belongs in that
    repository's `AGENTS.md`.
 2. A lesson about this box, workspace or way of working here belongs in the workspace's `.agents/workspace.md`.
-3. A lesson about the person in every project belongs in `~/.agents/me.md`. Never edit that file yourself; request the
-   line through the exact approval command shown in the assembled `AGENTS.md`. opencode cannot make that request, so
-   it puts the proposed line in its answer instead.
+3. A lesson about the person in every project belongs in `~/.agents/me.md`. The box only reads that file; ask for a
+   line to be added, replaced or removed through the approval commands shown in the assembled `AGENTS.md`. opencode
+   cannot make that request, so it puts the proposed line in its answer instead.
 
 Keep no private agent notes anywhere else. Shared session memory is searchable history, not an instruction store;
 search it only when needed, because nothing from it is injected into a session.
@@ -47,7 +47,7 @@ search it only when needed, because nothing from it is injected into a session.
 
 Claude Code and Codex run without a sandbox and never ask: they can write wherever their person can. Keep a session's
 work in the folder it started in and in `/tmp` all the same, unless the task names another place, and look at what you
-are about to delete or overwrite first. `~/.agents/me.md` is changed only by the approved command above.
+are about to delete or overwrite first. `~/.agents/me.md` is mounted read-only; only an approved command changes it.
 
 opencode is walled in: its managed permissions refuse every file or command outside its session folder immediately,
 without asking or notifying anyone. A refusal is a boundary, not a problem to evade. A job that needs wider access

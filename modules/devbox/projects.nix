@@ -106,6 +106,7 @@ let
           inherit (devbox) home;
           host = approvalHost;
           meVerb = "devbox-me-append-${devbox.user}";
+          inherit (devbox) personalFile;
           person = devbox.user;
           templates = lib.mapAttrs (name: template: {
             repository = templateTree "${name}-repository" template.repository;
@@ -180,6 +181,10 @@ in
           hostPath = approvalSocket;
           isReadOnly = false;
         };
+        bindMounts."/var/lib/devbox-me" = {
+          hostPath = "${box.storageRoot}/me";
+          isReadOnly = true;
+        };
       }
     ) cfg.boxes;
 
@@ -189,27 +194,34 @@ in
           approver = "@${person}:${fleet.domain}";
           secret = "agent-notice-${person}";
         }) fleet.people;
-        commands = lib.mapAttrs' (
+        commands = lib.concatMapAttrs (
           person: box:
-          lib.nameValuePair "${approvalHost}/devbox-me-append-${person}" {
-            arguments = [
-              {
-                name = "line";
-                pattern = ".+";
-              }
-            ];
-            argv = [
-              "${pkgs.python3}/bin/python3"
-              "${projectPython}"
-              "append-me"
-              "${box.storageRoot}/home/.agents/me.md"
-              person
-              "--"
-              "{line}"
-            ];
-            channel = person;
-            description = "Append one approved learning to ${person}'s personal agent instructions";
-          }
+          let
+            command = verb: parameters: description: {
+              "${approvalHost}/devbox-me-${verb}-${person}" = {
+                arguments = map (name: {
+                  inherit name;
+                  pattern = ".+";
+                }) parameters;
+                argv = [
+                  "${pkgs.python3}/bin/python3"
+                  "${projectPython}"
+                  "${verb}-me"
+                  "${box.storageRoot}/me/me.md"
+                  person
+                  "--"
+                ]
+                ++ map (name: "{${name}}") parameters;
+                channel = person;
+                inherit description;
+              };
+            };
+          in
+          command "append" [
+            "line"
+          ] "Append one approved learning to ${person}'s personal agent instructions"
+          // command "replace" [ "old" "new" ] "Replace one line of ${person}'s personal agent instructions"
+          // command "remove" [ "line" ] "Remove one line from ${person}'s personal agent instructions"
         ) cfg.boxes;
         requesters = lib.mapAttrs (person: box: {
           box = box.containerName;
@@ -223,27 +235,46 @@ in
     };
 
     systemd = {
-      services.approval.serviceConfig = {
-        # Box users present the same peer UIDs without sharing the host's group database; peer UID remains the boundary.
-        ExecStartPost =
-          let
-            openSocket = pkgs.writeShellScript "approval-open-box-socket" ''
-              for attempt in {1..50}; do
-                if [ -S ${approvalSocket}/request.sock ]; then
-                  ${pkgs.coreutils}/bin/chmod 0666 ${approvalSocket}/request.sock
-                  exit 0
-                fi
-                ${pkgs.coreutils}/bin/sleep 0.1
-              done
-              exit 1
-            '';
-          in
-          "${openSocket}";
-        RuntimeDirectoryMode = "0755";
-      };
+      # The box can't write the folder, and the home it replaces is the box user's: the host copies the file over once.
+      services =
+        lib.mapAttrs' (
+          person: box:
+          lib.nameValuePair "devbox-me-${person}" {
+            after = [ "systemd-tmpfiles-setup.service" ];
+            before = [ "container@${box.containerName}.service" ];
+            description = "Put ${person}'s personal agent instructions where their box only reads them";
+            serviceConfig = {
+              ExecStart = "${pkgs.python3}/bin/python3 ${projectPython} seed-me ${box.storageRoot}/me/me.md ${person} ${box.storageRoot}/home/.agents/me.md";
+              RemainAfterExit = true;
+              Type = "oneshot";
+            };
+            wantedBy = [ "multi-user.target" ];
+          }
+        ) cfg.boxes
+        // {
+          approval.serviceConfig = {
+            # Box users present the same peer UIDs without sharing the host's group database; peer UID remains the boundary.
+            ExecStartPost =
+              let
+                openSocket = pkgs.writeShellScript "approval-open-box-socket" ''
+                  for attempt in {1..50}; do
+                    if [ -S ${approvalSocket}/request.sock ]; then
+                      ${pkgs.coreutils}/bin/chmod 0666 ${approvalSocket}/request.sock
+                      exit 0
+                    fi
+                    ${pkgs.coreutils}/bin/sleep 0.1
+                  done
+                  exit 1
+                '';
+              in
+              "${openSocket}";
+            RuntimeDirectoryMode = "0755";
+          };
+        };
       tmpfiles.rules = [
         "d ${approvalSocket} 0755 root root - -"
-      ];
+      ]
+      ++ map (box: "d ${box.storageRoot}/me 0755 root root - -") (lib.attrValues cfg.boxes);
     };
   };
 }
