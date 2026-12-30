@@ -1,8 +1,8 @@
 # Project CI runners
 
 A host that imports this module runs the `project-ci` NixOS container. It contains one user-scoped Forgejo runner for
-each person in `fleet.people` and one repository-scoped GitHub runner for each configured project repository. Every job
-runs in Podman; neither kind of runner offers host execution.
+each person (from `fleet.people`) with an entry in `homelab.projectCi.forgejo`, and one repository-scoped GitHub runner
+for each configured project repository. Every job runs in Podman; neither kind of runner offers host execution.
 
 The configuration repository's pull requests are checked here like any project's. What builds its `main` for the
 machines is no runner at all, but the separate [configuration builds](../config-builds/README.md).

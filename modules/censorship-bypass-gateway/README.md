@@ -137,8 +137,8 @@ Months are named in UTC. The report ranks complete config names, never name pref
 many people. Its WireGuard section separates traffic abroad from Russian-direct traffic. Its Hysteria2 section adds
 the same-named CDN usage to the Hysteria2 total and prints the CDN route's total as well.
 
-The `Step` column shows the config's allowance step. For the current month this is its current applied rate; an
-exempt config reads `exempt`. Rates apply independently to upload and download.
+The `Step` column shows the config's allowance step. For the current month this is its applied rate, which the report
+can trail by up to five minutes; an exempt config reads `exempt`. Rates apply independently to upload and download.
 
 | Config kind and monthly counted traffic | Full speed | 1.1 Mbit/s | 550 kbit/s | 275 kbit/s | 137 kbit/s |
 |---|---|---|---|---|---|

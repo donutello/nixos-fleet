@@ -38,7 +38,9 @@ Each person performs these steps in their own Vikunja account. This works with p
    EOF
    ```
 
-The file contains only the token and a trailing newline. It stays on that person's box: do not put it in either repository, an age secret, generated client configuration or an agent bundle. The wrapper reads it whenever an agent starts the server, so replacing it requires no rebuild.
+The file contains only the token and a trailing newline. It stays on that person's box: do not put it in either
+repository, an age secret, generated client configuration or an agent bundle. Unless `API_ACCESS_TOKEN` is already set,
+the wrapper reads it whenever an agent starts the server, so replacing it requires no rebuild.
 
 ## Switch it on for a project
 

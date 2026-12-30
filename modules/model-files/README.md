@@ -120,10 +120,11 @@ A revision whose content directory and matching source record already exist need
 the prefetch checks the local record and republishes `current`, after which consumers can start without international
 connectivity.
 
-A missing artifact, a newly selected revision or a missing or mismatched source record requires the configured
-endpoint. If it is unreachable, that prefetch fails and its unpublished consumers wait for a successful retry. An old
-published revision does not satisfy a new declaration. To run offline again, either restore connectivity and fetch
-the new pin or return the declaration to a revision still present locally.
+A missing artifact or a newly selected revision requires the configured endpoint. If it is unreachable, that prefetch
+fails and its unpublished consumers wait for a successful retry. An old published revision does not satisfy a new
+declaration. A published folder whose source record is missing or doesn't match fails the prefetch: it is never fetched
+over. To run offline again, either restore connectivity and fetch the new pin or return the declaration to a revision
+still present locally.
 
 The default endpoint is `https://huggingface.co`. A host may configure a verified mirror, but a mirror also receives
 any gated-download token sent through it. Hub telemetry and implicit ambient tokens are disabled; an ungated artifact

@@ -2,7 +2,8 @@
 
 qBittorrent downloads straight into the media service's libraries, and qui is its web interface at
 `torrent.<fleet domain>`. People sign in to qui through Kanidm (group `torrent-users`); qui has no password login, and
-qBittorrent has none at all: it listens on loopback, where the firewall lets only qui and root reach it.
+qBittorrent has none at all: it listens on loopback, where the firewall lets only qBittorrent itself, qui and root reach
+it.
 
 | Category | Folder under `homelab.media.libraryRoot` |
 |---|---|
@@ -39,4 +40,5 @@ qBittorrent server, with any user name and password. Delete the key to cut the a
 | the rest of `/var/lib/qBittorrent` | written again from the configuration | no |
 
 `qui-register` adds the qBittorrent entry before qui's first start and leaves `/var/lib/qui/.registered` behind.
-qBittorrent's settings are written again at every start, so a change made in an app doesn't survive a restart.
+qBittorrent's settings are written again at every start, so a change made in an app doesn't survive a restart. The
+categories are the exception: their file is only written when it is missing.

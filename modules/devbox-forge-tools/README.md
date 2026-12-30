@@ -26,9 +26,9 @@ server `server.py` runs on the box and protects nothing.
 ## Actions that require approval
 
 The following actions go through the approval service on `APPROVAL_HOST`: deleting a repository, branch or release;
-merging into `main`; changing repository settings or collaborators; publishing a release; protecting `main` on GitHub;
-and opening an issue through the approved GitHub command. They use the tokens described below, which
-are never stored on a box.
+merging into the default branch; changing repository settings or collaborators; publishing a release; protecting `main`
+on GitHub; and opening an issue through the approved GitHub command. They use the tokens described below, which are
+never stored on a box.
 
 Inside the box, submit:
 

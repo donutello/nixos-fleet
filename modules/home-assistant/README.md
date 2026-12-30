@@ -95,9 +95,10 @@ review point.
 Home Assistant runs as `hass:hass`, with its configuration directory at `/var/lib/hass` by default, under
 `home-assistant.service`.
 
-At each service start, the NixOS module replaces the managed `configuration.yaml` link and its managed
-custom-component links. It leaves `.storage` and `secrets.yaml` untouched. Do not edit generated files or store
-credentials in them. UI-managed state belongs in `/var/lib/hass/.storage`.
+At each service start, the NixOS module replaces the managed `configuration.yaml` link and its managed custom-component
+links. It also writes the declared HTTP settings into `.storage/http`, and leaves the rest of `.storage`, and
+`secrets.yaml`, untouched. Do not edit generated files or store credentials in them. UI-managed state belongs in
+`/var/lib/hass/.storage`.
 
 Before restarting after a YAML or secrets change, use **Settings > Tools > YAML > Check configuration**. Then restart
 and inspect the service:

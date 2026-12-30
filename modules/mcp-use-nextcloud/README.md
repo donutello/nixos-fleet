@@ -63,7 +63,9 @@ Do not select both entries in one project: that would start two servers with ove
 
 To rotate a credential, create another app password, replace the contents of the secret (then deploy) or of `app-password` using the same file permissions, and start new agent sessions. Revoke the old device entry in **Devices & sessions** once the new credential is in use.
 
-Removing the local file stops new server processes but does not revoke an already issued password. To withdraw access, revoke its device or session in the same Nextcloud list. To remove local access as well, delete the file:
+Where there is no secret, removing the local file stops new server processes but does not revoke an already issued
+password. To withdraw access, revoke its device or session in the same Nextcloud list. To remove local access as well,
+delete the file:
 
 ```sh
 rm ~/.config/nextcloud-mcp/app-password

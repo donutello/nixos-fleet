@@ -604,8 +604,9 @@ site push ./dist NAME
 site push ./dist NAME --command 'python3 server.py'
 ```
 
-An application must listen on `0.0.0.0:$PORT`; its working directory is the pushed tree. Without a custom command, the
-box serves static files with Python. A later push atomically replaces only the pushed files.
+An application must listen on the socket file `$SITE_SOCKET` (a network port is refused); its working directory is the
+pushed tree. Without a custom command, the box serves static files with Python. A later push swaps in the new files as a
+whole and replaces nothing else.
 
 ### Visibility and lifetime
 

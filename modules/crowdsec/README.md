@@ -43,8 +43,8 @@ No configuration flag is needed. The packaged commands find `/etc/crowdsec/confi
 `config.yaml.local` overlay automatically. The local client registration made by `crowdsec-setup.service` points the
 commands at that engine's LAPI.
 
-The setup unit registers the engine's local machine account only when its credentials file is absent. It does not
-create router bouncers, refresh the hub or download rules.
+The setup unit registers the engine's local machine account only when its credentials file is absent or empty. It does
+not create router bouncers, refresh the hub or download rules.
 
 ## Issue a router bouncer credential
 

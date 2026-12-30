@@ -24,10 +24,10 @@ systemctl --no-pager --full status gpu-fans.service
 cat /run/gpu-fans/status
 ```
 
-The status must name the card and report its core and memory temperatures and requested duty. If temperature acquisition
-fails, the controller requests full duty rather than leaving the card without cooling. A replacement board needs its
-Super I/O chip, header number and sysfs names established again: the current controller expects exactly one `nct6775`
-hwmon device and header 1.
+The status must name the card and report its core and memory temperatures and requested duty. If the core temperature
+can't be read, the controller requests full duty rather than leaving the card without cooling; without a memory reading
+the core alone sets the duty. A replacement board needs its Super I/O chip, header number and sysfs names established
+again: the current controller expects exactly one `nct6775` hwmon device and header 1.
 
 ## Uno wiring
 
