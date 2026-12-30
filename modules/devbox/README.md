@@ -336,7 +336,14 @@ While the server is running, log into your box and mint a fresh one-time link:
 t3 pair
 ```
 
-It prints pairing details and a QR code. Use a new link for each device:
+The link it prints names the box's own inner address, which no other device can reach. Name the direct address
+instead:
+
+```sh
+t3 auth pairing create --base-url http://HOST_ADDRESS:SESSION_PORT
+```
+
+`sessions-connect phone` and `sessions-connect laptop` do this for those two. Use a new link for each device:
 
 - **Desktop:** open the printed `t3code://pair` application link and confirm the server address, or paste the pairing
   URL under **Settings → Environments → Add environment**.
