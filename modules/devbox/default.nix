@@ -171,6 +171,8 @@ let
           ]
           ++ lib.optional (fleet.people.${person} ? devbox) fleet.people.${person}.devbox;
           inherit (box) uid;
+          # Long jobs run as the person's user units; they must not end with the last login.
+          linger = true;
         };
       };
     };

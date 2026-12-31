@@ -34,6 +34,9 @@ extensions and terminals after 10 minutes rather than the server's default of 3 
 go at once. The server takes this time from the window that starts it, so nothing on the box can set it for you. Agent
 sessions live in t3code, so a dropped VS Code window does not need to retain their working memory.
 
+Your user units (`systemd-run --user`, enabled user services) start with the box and keep running after your last
+login ends: the box's account lingers.
+
 A host configuration switch deliberately leaves running boxes alone. A merged box change therefore takes effect only
 at the box's next restart.
 
