@@ -131,8 +131,8 @@ The bundle has these sections and fields. Values are entered only through `ageni
 |---|---|
 | `[person]` | `matrix_id`: the person's full Matrix ID. This is the only account whose room answers authorize a write. |
 | `[calendar]` | `url`, the full authenticated CalDAV calendar URL, and `user` and `password`: the calendar account name and its app password. The watch reads existing events there and writes the approved ones. |
-| One `[[mail]]` per IMAP account | `name`, `host`, `user` and `password`; optional `port`, defaulting to 993, and optional `folders`, defaulting to `["INBOX"]`. |
-| Optional `[telegram]` | Integer `api_id`, `api_hash`, the exported authorized `session` string, and `chats`, a list of usernames, invite names or numeric chat IDs. |
+| One `[[mail]]` per IMAP account | `name`, `host`, `user` and `password`; optional `port`, defaulting to 993, and optional `folders`, defaulting to `["INBOX"]`; `"all"` reads every folder, now and later, but Sent, Drafts, Trash and Junk. |
+| Optional `[telegram]` | Integer `api_id`, `api_hash`, the exported authorized `session` string, and `chats`: a list of usernames, invite names or numeric chat IDs, or `"all"` for every chat the account has, now and later. |
 | `[matrix]` | `homeserver`, the shared watch account's full `user_id`, this watch's unique `device_id`, and that device's `access_token`. |
 
 ### Calendar app password and URL
@@ -214,7 +214,7 @@ Telegram is optional. If the person wants Telegram chats watched:
 
    Complete the phone, login-code and any second-factor prompts as the person. The exported string is an
    authorization key for the whole Telegram account, not a read-only chat token.
-3. Put the string in `[telegram].session`, list only the requested chats, deploy the encrypted bundle and securely
+3. Put the string in `[telegram].session`, set `chats`, deploy the encrypted bundle and securely
    remove the temporary export.
 4. Run `chats-now <person> gather`. The watch checks that the exported session is still authorized and reports a
    Telegram error without preventing mail or Matrix gathering.
