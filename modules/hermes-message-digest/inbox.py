@@ -431,7 +431,8 @@ async def telegram_chats(
         last = dialog.message
         if last is None:
             continue
-        if last.id > cursor if cursor is not None else last.date >= cutoff:
+        # Telegram gives some last messages no date; asking the chat then tells.
+        if last.id > cursor if cursor is not None else last.date is None or last.date >= cutoff:
             chats.append(dialog.id)
     return chats
 
