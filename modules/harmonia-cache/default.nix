@@ -100,7 +100,8 @@ in
         gc = {
           enable = true;
           automatic = true;
-          dates = "weekly";
+          # A nightly update can leave tens of gigabytes of dead paths; a week of them can fill the disk.
+          dates = "daily";
           # Profile generations can age out independently of the last system built for each machine.
           deleteOlderThan = "7d";
           gcRootsDirs = [ "/var/lib/config-builds/systems" ];
