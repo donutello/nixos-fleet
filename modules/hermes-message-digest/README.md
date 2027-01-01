@@ -57,7 +57,12 @@ read. Starting it removes the pause marker. A manual digest or calendar run does
 
 The person does the same in their own room, in their own words: pause, resume, stop reading a mailbox, chat or
 room, read it again, or read another Telegram chat. The next gather pass carries it out and answers there. What the
-watch may read at all still comes from the sign-in bundle and the rooms its Matrix account was invited to.
+watch may read at all still comes from the sign-in bundle and from its Matrix account: the rooms a shared account
+was invited to, or every room of the person's own.
+
+Stopping a source doesn't erase what was already gathered from it: that can still reach a digest or a proposal until
+it expires. A mailbox or Telegram chat keeps its read position while stopped, so reading it again also fetches what
+arrived meanwhile.
 
 Inspect the units and their journals with:
 
@@ -133,7 +138,7 @@ The bundle has these sections and fields. Values are entered only through `ageni
 | `[calendar]` | `url`, the full authenticated CalDAV calendar URL, and `user` and `password`: the calendar account name and its app password. The watch reads existing events there and writes the approved ones. |
 | One `[[mail]]` per IMAP account | `name`, `host`, `user` and `password`; optional `port`, defaulting to 993, and optional `folders`, defaulting to `["INBOX"]`; `"all"` reads every folder, now and later, but Sent, Drafts, Trash and Junk. |
 | Optional `[telegram]` | Integer `api_id`, `api_hash`, the exported authorized `session` string, and `chats`: a list of usernames, invite names or numeric chat IDs, or `"all"` for every chat the account has, now and later. |
-| `[matrix]` | `homeserver`, the shared watch account's full `user_id`, this watch's unique `device_id`, and that device's `access_token`. |
+| `[matrix]` | `homeserver`, the full `user_id` of the account the watch signs into (a shared one or the person's own), this watch's unique `device_id`, and that device's `access_token`. |
 
 ### Calendar app password and URL
 
@@ -183,10 +188,11 @@ Telegram is optional. If the person wants Telegram chats watched:
    create an application. Its `api_id` and `api_hash` belong to the application, not to one phone number. The API
    hash is secret and Telegram provides no operation to revoke or rotate it.
 2. On a workstation with Telethon available, perform one interactive user login and export an authorized
-   `StringSession`. This variant writes the session to a new owner-only file instead of printing it:
+   `StringSession`. This variant writes the session to a new owner-only file instead of printing it. The script is
+   saved first because it asks questions, which it can't while the shell feeds it the script as input:
 
    ```sh
-   python - <<'PY'
+   cat > telegram-login.py <<'PY'
    import getpass
    import os
    from pathlib import Path
@@ -200,6 +206,8 @@ Telegram is optional. If the person wants Telegram chats watched:
 
    with TelegramClient(StringSession(), api_id, api_hash) as client:
        session = client.session.save()
+       for dialog in client.iter_dialogs():
+           print(dialog.id, dialog.name)
 
    descriptor = os.open(
        output,
@@ -210,12 +218,19 @@ Telegram is optional. If the person wants Telegram chats watched:
        stream.write(session)
        stream.write("\n")
    PY
+   python telegram-login.py
    ```
 
    Complete the phone, login-code and any second-factor prompts as the person. The exported string is an
-   authorization key for the whole Telegram account, not a read-only chat token.
+   authorization key for the whole Telegram account, not a read-only chat token. The script also prints each chat's
+   numeric ID and title.
 3. Put the string in `[telegram].session`, set `chats`, deploy the encrypted bundle and securely
    remove the temporary export.
+
+   With a list, the watch knows each chat only as written there, so the person names it in their room by that ID or
+   username, not by its title. With `"all"`, titles work, but the watch learns the chats only when it first reads
+   them: none can be stopped before the first gather pass has read its recent messages. A chat that must never be
+   read calls for a list. `"all"` includes Telegram's own service chat, where its login codes arrive.
 4. Run `chats-now <person> gather`. The watch checks that the exported session is still authorized and reports a
    Telegram error without preventing mail or Matrix gathering.
 
@@ -232,6 +247,9 @@ do anything the person can, so whoever is root on the watch's host can too.
 
 Issue the device as below, with the person's localpart. Encrypted rooms send keys only to devices the person has
 vouched for, so after the first gather pass sign the new device with their self-signing key, from a machine of theirs.
+
+Moving a watch from the shared account to the person's own needs no state reset: the next gather pass forgets the
+old account's rooms and read position, and keeps what the person ordered.
 
 ### Shared Matrix watch account and per-person devices
 
@@ -254,7 +272,7 @@ and hyphens and must be at least ten characters long:
 
 ```sh
 read -rp 'Watch person: ' person
-device_id="watch-$(openssl rand -hex 12)"
+device_id="watch-$(cat /proc/sys/kernel/random/uuid)"
 "${mas_admin[@]}" issue-compatibility-token "$watch_localpart" "$device_id"
 ```
 
@@ -422,7 +440,7 @@ The watch's state directory is `/var/lib/hermes-message-digest-<person>`, owned 
 | State | Location and lifetime |
 |---|---|
 | Fetched raw messages | `inbox/state.json`; deleted when distilled or discarded. Unhandled pending messages expire after two days, and their cursors advance so they are not fetched again. |
-| Distilled items | `inbox/state.json`; removed after their digest is accepted, otherwise retained for two days. |
+| Distilled items | `inbox/state.json`; removed after their digest is accepted, except dated ones, which the calendar pass still needs. All expire after two days. |
 | Undecryptable Matrix events | `inbox/state.json`; retained for up to seven days while keys become available. |
 | Proposals and posting records | `inbox/state.json`; resolved proposals and sent posting records are retained for two days. An approved but incomplete write remains for retry. |
 | Matrix keys, read positions and what the person ordered | `inbox/`; private to this watch and never shared. |
