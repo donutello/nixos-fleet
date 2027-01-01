@@ -431,6 +431,9 @@ in
             };
 
             tmpfiles.rules = [
+              # Podman's state of the last boot, which it refuses to start over: /run/agent-sites is the host's, so a
+              # restart of the box leaves it. Only at boot: a switch leaves running sites theirs.
+              "R! /run/agent-sites/*/xdg"
               "d /var/lib/agent-sites 0711 root root -"
               "d /var/lib/agent-sites/images 0711 root root -"
               "d /var/lib/agent-sites/incoming 0700 sites sites -"
