@@ -168,7 +168,7 @@ journalctl -fu config-builds
 Every finished path is in this machine's store at once, so harmonia serves it without a restart.
 
 The links under `/var/lib/config-builds/systems`, the profile generations and the flake inputs, which belong to this
-machine's own system, are what `harmonia-gc` keeps. `keep-derivations` and `keep-outputs` also keep what is needed to
+machine's own system, are what `harmonia-gc` keeps; it runs daily. `keep-derivations` and `keep-outputs` also keep what is needed to
 build those systems again offline.
 
 A container's links into the store, such as the development environments in a devbox's home, don't resolve as roots on
