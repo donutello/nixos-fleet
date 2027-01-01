@@ -1475,13 +1475,25 @@ async def save_items(
 
 
 @mcp.tool()
-async def saved_items() -> str:
-    """List undistilled-store items that have not expired or been sent."""
+async def saved_items(for_calendar: bool = False) -> str:
+    """List the saved items that have not expired.
+
+    By default: those no digest has reported yet. With for_calendar: the dated
+    items no event has been proposed from, whether a digest reported them or not.
+    """
     async with state_lock:
         state = load_state()
         save_state(state)
         values = sorted(
-            state["items"].values(),
+            (
+                item
+                for item in state["items"].values()
+                if (
+                    item.get("date") and not item.get("proposed_at")
+                    if for_calendar
+                    else not item.get("reported_at")
+                )
+            ),
             key=lambda entry: (entry.get("date", ""), entry["created_at"]),
         )
         return json.dumps(values, ensure_ascii=False, indent=1)
@@ -1502,7 +1514,7 @@ async def post_message(text: str) -> str:
 
 @mcp.tool()
 async def post_digest(text: str, item_ids: list[str]) -> str:
-    """Post a digest and remove its items only after Matrix accepts the post."""
+    """Post a digest and mark its items reported once Matrix accepts the post."""
     async with state_lock:
         state = load_state()
         unknown = [
@@ -1517,8 +1529,12 @@ async def post_digest(text: str, item_ids: list[str]) -> str:
         except Exception as error:
             save_state(state)
             return f"Not sent: {error}"
+        # A dated item stays until it expires: the calendar pass runs after the digest.
         for identifier in item_ids:
-            del state["items"][identifier]
+            if state["items"][identifier].get("date"):
+                state["items"][identifier]["reported_at"] = timestamp()
+            else:
+                del state["items"][identifier]
         save_state(state)
         return "Sent."
 
@@ -1543,8 +1559,12 @@ async def propose_event(
     end: str = "",
     location: str = "",
     notes: str = "",
+    item_id: str = "",
 ) -> str:
-    """Create a pending calendar proposal; this tool never writes to CalDAV."""
+    """Create a pending calendar proposal; this tool never writes to CalDAV.
+
+    item_id names the saved item it comes from, which is then not offered again.
+    """
     if not title.strip():
         return "An event needs a title."
     try:
@@ -1578,6 +1598,14 @@ async def propose_event(
     identifier = "cal_" + hashlib.sha256(identity.encode()).hexdigest()[:16]
     async with state_lock:
         state = load_state()
+        if item_id:
+            item = state["items"].get(item_id)
+            if item is None:
+                return f"Unknown item: {item_id}"
+            # Worded differently, a rejected event would otherwise come back as a new one.
+            if item.get("proposed_at"):
+                return f"Already proposed from {item_id}."
+            item["proposed_at"] = timestamp()
         state["proposals"].setdefault(identifier, proposal)
         save_state(state)
     return f"Proposed {identifier}: {begins} {title}. Ask the person to approve or reject it."

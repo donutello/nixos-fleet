@@ -291,6 +291,9 @@ calendar passes after a failure. Rejected proposals are never written.
 
 ## Calendar and Vikunja proposals
 
+A dated item outlives the digest that reports it, until it expires, so that the calendar pass after the digest can
+still propose an event from it. Each item is proposed once: a rejected event doesn't come back.
+
 The calendar pass first applies answers from the person's room. It then reads pending proposals and the calendar
 before proposing anything, so an existing, pending or already written event is not proposed again.
 
