@@ -59,6 +59,10 @@ The person does the same in their own room, in their own words: pause, resume, s
 room, read it again, or read another Telegram chat. The next gather pass carries it out and answers there. What the
 watch may read at all still comes from the sign-in bundle and the rooms its Matrix account was invited to.
 
+Stopping a source doesn't erase what was already gathered from it: that can still reach a digest or a proposal until
+it expires. A mailbox or Telegram chat keeps its read position while stopped, so reading it again also fetches what
+arrived meanwhile.
+
 Inspect the units and their journals with:
 
 ```sh
@@ -200,6 +204,8 @@ Telegram is optional. If the person wants Telegram chats watched:
 
    with TelegramClient(StringSession(), api_id, api_hash) as client:
        session = client.session.save()
+       for dialog in client.iter_dialogs():
+           print(dialog.id, dialog.name)
 
    descriptor = os.open(
        output,
@@ -213,9 +219,15 @@ Telegram is optional. If the person wants Telegram chats watched:
    ```
 
    Complete the phone, login-code and any second-factor prompts as the person. The exported string is an
-   authorization key for the whole Telegram account, not a read-only chat token.
+   authorization key for the whole Telegram account, not a read-only chat token. The script also prints each chat's
+   numeric ID and title.
 3. Put the string in `[telegram].session`, set `chats`, deploy the encrypted bundle and securely
    remove the temporary export.
+
+   With a list, the watch knows each chat only as written there, so the person names it in their room by that ID or
+   username, not by its title. With `"all"`, titles work, but the watch learns the chats only when it first reads
+   them: none can be stopped before the first gather pass has read its recent messages. A chat that must never be
+   read calls for a list.
 4. Run `chats-now <person> gather`. The watch checks that the exported session is still authorized and reports a
    Telegram error without preventing mail or Matrix gathering.
 
