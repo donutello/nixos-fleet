@@ -224,6 +224,15 @@ To rotate or revoke the Telegram login, open the person's Telegram app and go to
 authorization used by the watch. Then create and deploy a fresh `StringSession` as above. Terminating a session
 revokes that exported login; it does not change the application's API hash.
 
+### A person's own Matrix account
+
+A watch can instead sign in as the person: put their own `user_id` in `[matrix]`, equal to `person.matrix_id`. It then
+reads every room they are in, their own messages included, and never touches their account's identity. Its token can
+do anything the person can, so whoever is root on the watch's host can too.
+
+Issue the device as below, with the person's localpart. Encrypted rooms send keys only to devices the person has
+vouched for, so after the first gather pass sign the new device with their self-signing key, from a machine of theirs.
+
 ### Shared Matrix watch account and per-person devices
 
 All watches use one gathering account, but every person's watch signs into it as a different device. Create that
