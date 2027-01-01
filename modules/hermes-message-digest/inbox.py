@@ -501,6 +501,12 @@ def public_half(key: ECC.EccKey) -> str:
     return encode_base64(key.public_key().export_key(format="raw"))
 
 
+def own_account() -> bool:
+    """Whether the watch signs into the person's own account, not a shared one."""
+    config = credentials()
+    return config["matrix"]["user_id"] == config["person"]["matrix_id"]
+
+
 class MatrixWatch:
     def __init__(self) -> None:
         self.client: AsyncClient | None = None
@@ -533,7 +539,8 @@ class MatrixWatch:
         signed, and nio has no such signing. The first watch to run publishes
         the account's identity; every watch then signs only its own device.
         """
-        if self.device_signed:
+        # The person's own account has its identity already, and it is theirs to vouch with.
+        if self.device_signed or own_account():
             return
         seeds = dict(
             line.split("=", 1)
@@ -677,6 +684,9 @@ class MatrixWatch:
             "MATRIX_TOKEN": client.access_token,
         }
         room = state["rooms"].setdefault(room_id, {"name": room_id})
+        if own_account():
+            room["mine"] = room["member"] = True
+            return True
         if "mine" not in room:
             try:
                 invitation = await matrix_request(
@@ -729,11 +739,16 @@ class MatrixWatch:
 
     async def gather(self, state: dict[str, Any]) -> None:
         client = await self.get_client()
+        # Another account's rooms and read position say nothing about this one.
+        if state.get("matrix_user", client.user_id) != client.user_id:
+            state.update(matrix_sync="", rooms={}, encrypted={})
+        state["matrix_user"] = client.user_id
         since = state["matrix_sync"]
         response = await self.sync(since)
         await self.accept_invitations(state, response.rooms.invite)
 
-        own_user = client.user_id
+        # A shared account's own messages are nobody's news; a person's own hold their plans.
+        own_user = None if own_account() else client.user_id
         # A room joined just now has a history the person didn't ask about.
         oldest = utcnow() - (ENCRYPTED_WAIT if since else dt.timedelta(days=FIRST_DAYS))
         messages: list[dict[str, Any]] = []
