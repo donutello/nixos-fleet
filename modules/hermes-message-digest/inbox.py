@@ -78,7 +78,7 @@ from nio import (
     RoomMessageNotice,
     RoomMessageText,
 )
-from telethon import TelegramClient
+from telethon import TelegramClient, utils
 from telethon.sessions import StringSession
 from unpaddedbase64 import decode_base64, encode_base64
 
@@ -139,6 +139,8 @@ def empty_state() -> dict[str, Any]:
         "cursors": {"mail": {}, "telegram": {}},
         "encrypted": {},
         "extra_chats": [],
+        "folder_names": {},
+        "telegram_names": {},
         "ignored": [],
         "items": {},
         "matrix_sync": "",
@@ -270,6 +272,24 @@ def mail_body(message: email.message.EmailMessage) -> str:
     return re.sub(r"\n\s*\n+", "\n\n", re.sub(r"[ \t]+", " ", text)).strip()
 
 
+def mail_folders(imap: imaplib.IMAP4_SSL) -> list[str]:
+    """Every folder that holds what others sent, as the server names it now."""
+    status, lines = imap.list()
+    if status != "OK":
+        raise RuntimeError("IMAP cannot list the folders")
+    folders = []
+    for line in lines:
+        match = re.fullmatch(rb'\((?P<flags>[^)]*)\) (?:"[^"]*"|NIL) (?P<name>.+)', line)
+        if match is None:
+            raise RuntimeError(f"IMAP listed a folder in an unknown way: {line!r}")
+        flags = set(match["flags"].decode().lower().split())
+        # The person's own writing, and what was thrown away.
+        if flags & {"\\noselect", "\\sent", "\\drafts", "\\trash", "\\junk"}:
+            continue
+        folders.append(match["name"].decode().strip('"'))
+    return folders
+
+
 def fetch_mail_account(
     account: dict[str, Any], cursors: dict[str, int], limit: int
 ) -> list[dict[str, Any]]:
@@ -280,7 +300,10 @@ def fetch_mail_account(
         timeout=FETCH_TIMEOUT,
     ) as imap:
         imap.login(account["user"], account["password"])
-        for folder in account.get("folders", ["INBOX"]):
+        folders = account.get("folders", ["INBOX"])
+        if folders == "all":
+            folders = mail_folders(imap)
+        for folder in folders:
             if len(found) >= limit:
                 break
             stream = f"{account['name']}/{folder}"
@@ -352,6 +375,7 @@ async def telegram_chat_messages(
         # An exported session knows no numeric ID until it has listed its chats once.
         await client.get_dialogs()
         entity = await client.get_entity(chat)
+    name = utils.get_display_name(entity) or str(chat)
     arguments: dict[str, Any] = {"limit": limit}
     if cursor is None:
         cutoff = utcnow() - dt.timedelta(days=FIRST_DAYS)
@@ -387,12 +411,29 @@ async def telegram_chat_messages(
                 "created_at": timestamp(),
                 "received": received.isoformat(),
                 "sender": str(message.sender_id or ""),
-                "subject": str(chat),
+                "subject": name,
                 "text": (message.text or "")[:BODY_CHARS],
                 "attachments": attachments,
             }
         )
     return sorted(messages, key=lambda entry: entry["position"])
+
+
+async def telegram_chats(
+    client: TelegramClient, state: dict[str, Any]
+) -> list[int]:
+    """Every chat the account has now that may hold something unread by the watch."""
+    cutoff = utcnow() - dt.timedelta(days=FIRST_DAYS)
+    chats = []
+    for dialog in await client.get_dialogs():
+        state["telegram_names"][str(dialog.id)] = dialog.name
+        cursor = state["cursors"]["telegram"].get(str(dialog.id))
+        last = dialog.message
+        if last is None:
+            continue
+        if last.id > cursor if cursor is not None else last.date >= cutoff:
+            chats.append(dialog.id)
+    return chats
 
 
 async def fetch_telegram(
@@ -420,7 +461,12 @@ async def fetch_telegram(
         await asyncio.wait_for(client.connect(), FETCH_TIMEOUT)
         if not await client.is_user_authorized():
             raise RuntimeError("the exported Telegram session is not authorized")
-        for chat in [*telegram.get("chats", []), *state["extra_chats"]]:
+        chats = telegram.get("chats", [])
+        if chats == "all":
+            chats = await asyncio.wait_for(telegram_chats(client, state), FETCH_TIMEOUT)
+        else:
+            chats = [*chats, *state["extra_chats"]]
+        for chat in chats:
             if len(messages) >= limit:
                 break
             if f"telegram:{chat}" in state["ignored"]:
@@ -1256,10 +1302,14 @@ async def read_room(state: dict[str, Any]) -> None:
 def sources(state: dict[str, Any]) -> dict[str, str]:
     """Everything this watch can read, by the key that turns it on or off."""
     config = credentials()
-    chats = [*config.get("telegram", {}).get("chats", []), *state["extra_chats"]]
+    chats = config.get("telegram", {}).get("chats", [])
+    if chats == "all":
+        names = state["telegram_names"]
+    else:
+        names = {str(chat): str(chat) for chat in [*chats, *state["extra_chats"]]}
     return {
         **{f"mail:{account['name']}": account["name"] for account in config.get("mail", [])},
-        **{f"telegram:{chat}": str(chat) for chat in chats},
+        **{f"telegram:{chat}": name for chat, name in names.items()},
         **{
             f"matrix:{identifier}": room["name"]
             for identifier, room in state["rooms"].items()
