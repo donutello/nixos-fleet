@@ -36,7 +36,7 @@ let
       IdentityFile ~/.ssh/id_ed25519
     ${lib.optionalString (via != null) ''
       # The box takes its own key or the person's fleet key, whichever this machine has.
-        ProxyCommand ssh -i ~/.ssh/devbox_''${USER}_ed25519 -i ~/.ssh/''${USER}_ed25519 -p ${toString via.port} -o HostKeyAlias=box-''${USER} -o StrictHostKeyChecking=accept-new -W %h:%p ''${USER}@${via.host}
+        ProxyCommand ssh -i ~/.ssh/devbox_''${USER}_ed25519 -i ~/.ssh/fleet_''${USER}_ed25519 -p ${toString via.port} -o HostKeyAlias=box-''${USER} -o StrictHostKeyChecking=accept-new -W %h:%p ''${USER}@${via.host}
     ''}
     # Lines that other modules add after these are for every host again.
     Host *
