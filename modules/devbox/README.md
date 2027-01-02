@@ -51,10 +51,11 @@ history and trust associated with that folder.
 Create a workspace and its first repository with:
 
 ```sh
-project create /workspace/AREA/PROJECT REPOSITORY
-cd /workspace/AREA/PROJECT
-direnv allow
+project create AREA/PROJECT REPOSITORY
 ```
+
+A path without a leading `/` is under the box's `/workspace`, wherever the command is typed. It also allows the
+workspace's environment and adds it to T3 Code; if either fails it says which command to run.
 
 The workspace is a gateway, never a Git repository. It holds the repository one level down, the development
 environment under `nix/`, agent configuration, tickets and worktrees. Its flake belongs at `nix/flake.nix`, not at the
@@ -63,8 +64,8 @@ workspace root, so evaluation does not copy the whole workspace into the Nix sto
 A workspace can instead contain other workspaces, such as a group of related courses or projects:
 
 ```sh
-project create --workspaces /workspace/AREA/GROUP
-project create /workspace/AREA/GROUP/PROJECT REPOSITORY
+project create --workspaces AREA/GROUP
+project create AREA/GROUP/PROJECT REPOSITORY
 ```
 
 The outer workspace's assembled `AGENTS.md` lists each inner workspace. Read an inner workspace's `AGENTS.md` before

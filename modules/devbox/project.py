@@ -597,6 +597,15 @@ def create_workspace(root, repository_name, template, configuration):
         refresh(root.parent, configuration)
 
 
+def open_workspace(root):
+    """Allows its environment and lists it in T3 Code. The workspace is made by now, so neither failing undoes that."""
+    for command in (["direnv", "allow", str(root)], ["t3", "project", "add", str(root), "--title", root.name]):
+        try:
+            subprocess.run(command, check=True)
+        except (OSError, subprocess.CalledProcessError) as error:
+            print(f"project: '{' '.join(command)}' failed, run it yourself: {error}", file=sys.stderr)
+
+
 def convert(root, configuration):
     """Keeps what a person wrote: the workspace's old AGENTS.md becomes the part of it that is edited by hand."""
     rules = root / ".agents" / "workspace.md"
@@ -744,9 +753,11 @@ def main():
     if args.command == "create":
         if args.workspaces == (args.repository is not None):
             raise ProjectError("give a repository name, or use --workspaces without one")
-        root = Path(args.workspace).resolve()
+        # personal/name is a workspace of the box's, wherever it is typed.
+        root = (Path(configuration["workspace"]) / args.workspace).resolve()
         create_workspace(root, args.repository, args.template, configuration)
-        print(f"Created {root}; run 'direnv allow' there to load its environment.")
+        open_workspace(root)
+        print(f"Created {root}")
         return 0
 
     if args.command == "refresh" and args.all:
