@@ -98,7 +98,7 @@ The managed environment, rather than hand edits to `settings.json`, determines b
 | No file context or generated instruction files | `CLAUDE_MEM_DISABLE_FILE_CONTEXT=1`; folder-generated `CLAUDE.md` support remains off. |
 | One module-managed worker | `CLAUDE_MEM_DATA_DIR` selects the box store for search children, and `CLAUDE_MEM_WORKER_AUTOSTART=false` prevents them from starting a competing worker. |
 | Note-taking below interactive agent work | `CLAUDE_MEM_PROVIDER=openai-compatible`; the base URL comes from the fleet's main inference description, and the model name `main-model-helper` gives the notes [the helpers' places](../vllm-main-model/README.md#who-gets-a-place). |
-| No usage reporting | `CLAUDE_MEM_TELEMETRY=0` and `DO_NOT_TRACK=1` independently disable claude-mem's reporting; the latter also covers other programs that honour it. |
+| No usage reporting | `CLAUDE_MEM_TELEMETRY=0`, and `DO_NOT_TRACK=1` on the `claude-mem` command, independently disable claude-mem's reporting. |
 | No independent updates | The CLI wrapper sets `CLAUDE_MEM_AUTO_UPDATE=false`. An externally managed worker also stands down the updater instead of fighting the service manager. Claude Code's managed settings turn off its own background update of the plugin (`extraKnownMarketplaces.thedotmack.autoUpdate`). |
 | No hosted memory service | Cloud Sync's token, user and hub settings remain empty, so it is inactive. CMEM Pro is unused. |
 

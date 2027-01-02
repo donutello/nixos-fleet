@@ -139,8 +139,7 @@ def check_managed_files(configuration):
     require(codex.get("approval_policy") == "never", "Codex approval requests are not pinned off")
     require("danger-full-access" in codex.get("allowed_sandbox_modes", []), "Codex can't run without its sandbox")
     require(codex.get("allowed_approval_policies") == ["never"], "Codex allows another approval policy")
-    for feature in ("memories", "multi_agent", "multi_agent_v2"):
-        require(codex["features"].get(feature) is False, f"Codex feature {feature} is not pinned off")
+    require(codex["features"].get("memories") is False, "Codex feature memories is not pinned off")
 
     opencode = read_json("/etc/opencode/opencode.json")
     required_permissions = {
@@ -183,9 +182,7 @@ def check_codex(configuration):
             'approval_policy = "on-request"\n'
             'sandbox_mode = "danger-full-access"\n\n'
             "[features]\n"
-            "memories = true\n"
-            "multi_agent = true\n"
-            "multi_agent_v2 = true\n",
+            "memories = true\n",
             encoding="utf-8",
         )
         result = run_process(
@@ -205,15 +202,14 @@ def check_codex(configuration):
         # Codex refuses to run a trusted project that asks for more than the requirements allow.
         require("fall back" in output.lower(), f"Codex failed with a project override: {output.strip()}")
         return
-    for feature in ("memories", "multi_agent", "multi_agent_v2"):
-        line = next(
-            (line for line in output.splitlines() if line.strip().startswith(feature)),
-            "",
-        )
-        require(
-            re.search(r"\bfalse\b", line) is not None,
-            f"a project override changed Codex feature {feature}",
-        )
+    line = next(
+        (line for line in output.splitlines() if line.strip().startswith("memories")),
+        "",
+    )
+    require(
+        re.search(r"\bfalse\b", line) is not None,
+        "a project override changed Codex feature memories",
+    )
 
 
 def check_opencode(configuration):
@@ -285,7 +281,6 @@ def check_memory(configuration):
     expected_hook_environment = {
         "CLAUDE_MEM_DISABLE_OBSERVATION": "1",
         "CLAUDE_MEM_TELEMETRY": "0",
-        "DO_NOT_TRACK": "1",
     }
     environment_failures = []
     for key, expected in expected_hook_environment.items():

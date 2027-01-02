@@ -28,9 +28,8 @@ let
         CLAUDE_MEM_HOOK_SPOOL_TRANSPORT = "filesystem";
         # A session's start otherwise shows an advertisement and two pointers; the agent's own line stays.
         CLAUDE_MEM_CONTEXT_SHOW_TERMINAL_OUTPUT = "false";
-        # Usage reporting is otherwise on by default; the standard switch covers other programs too.
+        # Usage reporting is otherwise on by default.
         CLAUDE_MEM_TELEMETRY = "0";
-        DO_NOT_TRACK = "1";
       };
       commonEnvironment =
         (builtins.removeAttrs config.homelab.memory.searchEnvironment [
@@ -65,7 +64,6 @@ let
         builtins.removeAttrs workerEnvironment [
           "CLAUDE_MEM_TELEMETRY"
           "CLAUDE_MEM_WORKER_AUTOSTART"
-          "DO_NOT_TRACK"
         ]
       );
       expectedSettings = pkgs.writeText "agent-memory-${person}-expected.json" (

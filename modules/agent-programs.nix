@@ -69,21 +69,14 @@ in
   config = {
     environment = {
       etc = {
-        # Managed settings outrank user and project files, so a session cannot restore subagents or
-        # re-enable reporting and self-installation.
+        # Managed settings outrank user and project files, so a session cannot re-enable self-installation.
+        # Anthropic's own reporting stays on, an exception to ADR-0030's "telemetry is off": an account that switches it
+        # off may risk being restricted.
         "claude-code/managed-settings.json".text = builtins.toJSON {
           env = {
-            # Each thing by name: CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC also stops the account's limits being read.
-            DISABLE_ERROR_REPORTING = "1";
-            DISABLE_FEEDBACK_COMMAND = "1";
-            DISABLE_TELEMETRY = "1";
             CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL = "1";
             DISABLE_UPDATES = "1";
           };
-          permissions.deny = [
-            "Agent"
-            "Task"
-          ];
         };
 
         # Update checks, analytics, feedback submission and metrics are separate switches; disabling one
@@ -99,15 +92,6 @@ in
 
           [otel]
           metrics_exporter = "none"
-        '';
-
-        # Requirements constrain user and project configuration; ordinary system defaults would let a
-        # session restore built-in subagents and bypass the shared queue. Both flags are needed because
-        # the newer flag can restore subagents even when the older one is disabled.
-        "codex/requirements.toml".text = ''
-          [features]
-          multi_agent = false
-          multi_agent_v2 = false
         '';
 
         # Denials remove the subagent tool and refuse external paths; policies also hard-deny both after

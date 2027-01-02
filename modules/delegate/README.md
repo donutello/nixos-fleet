@@ -1,8 +1,8 @@
 # delegate
 
 `delegate` hands small tasks to fresh sessions of the local model, waits, and writes each answer beside its brief. It is the one
-way an agent hands work to another session: the agents' built-in subagents are off, so all of it goes through the box's
-queue and is counted there. Only Claude Code's can be turned on, person by person
+way an agent is told to hand work to another session, so that it goes through the box's queue and is counted there. The
+agents' built-in subagents are for when their person says so
 ([agent-runtime](../agent-runtime/README.md#what-the-agents-may-do)). A session that was handed a task can't hand it on;
 the command refuses.
 

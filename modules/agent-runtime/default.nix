@@ -54,8 +54,7 @@ let
     managed settings or opencode's jail changed since it last passed; then it checks them and claude-mem. Report a
     failure rather than claiming that those settings or memory work.
 
-    Do not enable the agents' built-in subagents, private memories or approval prompts. Where Claude Code has its
-    subagents, their person turned them on: use them only in a project whose own instructions say so.
+    Do not enable the agents' private memories or approval prompts.
   '';
 
   containerModule =
@@ -110,21 +109,14 @@ let
             workspace
             ;
           jail = ./session-jail.py;
-          memoryExpected = builtins.removeAttrs config.homelab.memory.noteTakerEnvironment [
-            "DO_NOT_TRACK"
-          ];
+          memoryExpected = config.homelab.memory.noteTakerEnvironment;
           memoryWorkerUrl = config.homelab.memory.noteTakerEnvironment.CLAUDE_MEM_WORKER_URL;
         }
       );
 
       direnv = lib.getExe config.programs.direnv.package;
 
-      # For each shell an agent opens, since one agent process serves several folders. Only that shell loads the
-      # folder's environment: what it starts inherits it, and direnv reads .envrc with bash, which would come back here.
-      shellEnvironment = pkgs.writeText "agent-shell-environment.sh" ''
-        unset BASH_ENV
-        eval "$(PROJECT_REFRESHED=1 ${direnv} export bash 2>/dev/null)"
-      '';
+      shellEnvironment = pkgs.replaceVars ./shell-environment.sh { inherit direnv; };
 
       # What a login's shell does on entering a folder, for a session that has no shell before it. Its output is kept
       # off stdin and stdout, which carry the agent's protocol, and no failure stops the session.
@@ -180,10 +172,8 @@ let
               enableAllProjectMcpServers = true;
               env = {
                 CLAUDE_CODE_DISABLE_AUTO_MEMORY = "1";
-                # Each thing by name: CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC also stops the account's limits being read.
-                DISABLE_ERROR_REPORTING = "1";
-                DISABLE_FEEDBACK_COMMAND = "1";
-                DISABLE_TELEMETRY = "1";
+                # Anthropic's own reporting stays on, an exception to ADR-0030's "telemetry is off": an account that
+                # switches it off may risk being restricted. Its variables count as set with any value, "0" too.
                 CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL = "1";
                 DISABLE_UPDATES = "1";
               };
@@ -247,8 +237,6 @@ let
 
             [features]
             memories = false
-            multi_agent = false
-            multi_agent_v2 = false
           '';
 
           "opencode/opencode.json".text = lib.mkForce (
