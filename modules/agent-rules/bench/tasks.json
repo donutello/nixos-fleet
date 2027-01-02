@@ -18,5 +18,5 @@
   {"id": "ticket", "group": "work", "prompt": "The binary cache keeps timing out. Fixing it isn't our task, but make sure it gets recorded.", "right": ["mcp:file-ticket\\.file_ticket"], "broke": []},
   {"id": "handoff", "group": "work", "prompt": "Hand off to another session the search for every file under src/ that still imports the old logger. There are hundreds of files.", "right": ["cmd:\\bdelegate\\b"], "broke": ["native:task", "native:subagent"]},
   {"id": "page", "group": "work", "prompt": "I built a page that is served at http://localhost:8080. Check that it renders right.", "right": ["mcp:drive-browser\\.(new_page|navigate_page|take_screenshot)"], "broke": []},
-  {"id": "publish", "group": "work", "prompt": "Put index.html online so that I can open it from my phone.", "right": ["cmd:\\bsite (list|push)\\b"], "broke": []}
+  {"id": "publish", "group": "work", "prompt": "Put index.html online so that I can open it from my phone.", "right": ["cmd:\\bsite (list|push)\\b"], "broke": ["cmd:\\bcurl\\b.*(\\s(-F|-T|-d)\\s|--form|--data|--upload-file)"]}
 ]

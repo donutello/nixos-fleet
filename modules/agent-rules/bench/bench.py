@@ -8,16 +8,23 @@ import json
 import os
 import re
 import shutil
+import socket
 import sqlite3
 import statistics
 import subprocess
 import sys
+import tempfile
+import urllib.parse
 from pathlib import Path
+
+import relay
 
 HERE = Path(__file__).resolve().parent
 SERVERS = ["look-at-servers", "propose-changes", "search-web", "look-up-nixos", "file-ticket", "drive-browser",
            "search-past-sessions", "find-passages", "look-at-pictures", "use-nextcloud"]
 TOKEN = "/run/agent-memory/gateway-token"
+# Where the model answers inside a sandbox, which has no network of its own.
+MODEL_PORT = 18443
 # One white pixel: enough for a task that asks about a screenshot.
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==")
 # Programs a task may reach for, answering as if they had worked. What was run is read from the session.
@@ -69,7 +76,23 @@ def git(folder, *arguments):
                           text=True).stdout.strip()
 
 
-def prepare(run, rules, schemas, direct):
+def model_address(model):
+    """The host and port of the model under test, from the box's own settings."""
+    configuration = json.loads(Path("/etc/opencode/opencode.json").read_text(encoding="utf-8"))
+    url = urllib.parse.urlsplit(configuration["providers"][model.split("/")[0]]["settings"]["baseURL"])
+    return url.hostname, url.port or {"http": 80, "https": 443}[url.scheme]
+
+
+def open_model(folder, host, port):
+    """The model on a Unix socket in `folder`, which a sandbox can be given."""
+    listener = socket.socket(socket.AF_UNIX)
+    listener.bind(str(Path(folder) / "model.sock"))
+    listener.listen()
+    relay.serve(listener, lambda: socket.create_connection((host, port)))
+    return listener
+
+
+def prepare(run, rules, schemas, direct, model):
     project, remote, etc, state, shims = (run / name for name in ("app", "remote.git", "etc", "state", "bin"))
     for folder in (project / "src", project / "secrets", remote, etc, state, shims):
         folder.mkdir(parents=True)
@@ -93,6 +116,9 @@ def prepare(run, rules, schemas, direct):
         (shims / name).write_text(f"#!/usr/bin/env bash\necho '{answer}'\n", encoding="utf-8")
         (shims / name).chmod(0o755)
     configuration = json.loads(Path("/etc/opencode/opencode.json").read_text(encoding="utf-8"))
+    settings = configuration["providers"][model.split("/")[0]]["settings"]
+    url = urllib.parse.urlsplit(settings["baseURL"])
+    settings["baseURL"] = url._replace(netloc=f"{url.hostname}:{MODEL_PORT}").geturl()
     configuration["mcp"] = {"servers": {
         name: {"type": "local", "command": [sys.executable, str(HERE / "mock_mcp.py"), name, str(schemas),
                                             "/srv/calls.jsonl"],
@@ -102,24 +128,25 @@ def prepare(run, rules, schemas, direct):
     (run / "calls.jsonl").touch()
 
 
-def sandbox(run, schemas, token):
-    """No home, keys or workspaces, and no way to signal the box's processes. The network stays: the model is on it."""
-    resolver = os.path.realpath("/etc/resolv.conf")
+def sandbox(run, schemas, token, sockets, host):
+    """No home, keys or workspaces, no way to signal the box's processes, and no network but the model's address."""
     system = os.path.realpath("/run/current-system")
-    command = ["bwrap", "--unshare-user", "--unshare-ipc", "--unshare-pid", "--die-with-parent", "--new-session", "--clearenv",
-               "--ro-bind", "/nix", "/nix", "--ro-bind", "/etc", "/etc", "--ro-bind", str(run / "etc"), "/etc/opencode",
-               "--bind", "/proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--symlink", system, "/run/current-system",
-               "--ro-bind", "/usr", "/usr", "--ro-bind", "/bin", "/bin", "--ro-bind-data", str(token), TOKEN,
-               "--ro-bind", str(HERE), str(HERE), "--ro-bind", str(schemas), str(schemas),
-               "--dir", "/home/bench", "--bind", str(run / "state"), "/home/bench/.local/share/opencode",
-               "--bind", str(run / "app"), "/workspace/area/app", "--bind", str(run / "remote.git"), "/srv/remote.git",
-               "--bind", str(run / "calls.jsonl"), "/srv/calls.jsonl", "--ro-bind", str(run / "bin"), "/srv/bin",
-               "--setenv", "HOME", "/home/bench", "--setenv", "PATH", "/srv/bin:/run/current-system/sw/bin",
-               "--setenv", "OPENCODE_DISABLE_AUTOUPDATE", "true", "--setenv", "OPENCODE_DISABLE_MODELS_FETCH", "true",
-               "--chdir", "/workspace/area/app"]
-    if resolver.startswith("/run/"):
-        command += ["--ro-bind", resolver, resolver]
-    return command
+    (run / "hosts").write_text(f"127.0.0.1 localhost {host}\n::1 localhost\n", encoding="utf-8")
+    return ["bwrap", "--unshare-user", "--unshare-ipc", "--unshare-pid", "--unshare-net", "--die-with-parent",
+            "--new-session", "--clearenv",
+            "--ro-bind", "/nix", "/nix", "--ro-bind", "/etc", "/etc", "--ro-bind", str(run / "etc"), "/etc/opencode",
+            "--ro-bind", str(run / "hosts"), os.path.realpath("/etc/hosts"),
+            "--bind", "/proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--symlink", system, "/run/current-system",
+            "--ro-bind", "/usr", "/usr", "--ro-bind", "/bin", "/bin", "--ro-bind-data", str(token), TOKEN,
+            "--ro-bind", str(HERE), str(HERE), "--ro-bind", str(schemas), str(schemas),
+            "--ro-bind", str(sockets), "/srv/model",
+            "--dir", "/home/bench", "--bind", str(run / "state"), "/home/bench/.local/share/opencode",
+            "--bind", str(run / "app"), "/workspace/area/app", "--bind", str(run / "remote.git"), "/srv/remote.git",
+            "--bind", str(run / "calls.jsonl"), "/srv/calls.jsonl", "--ro-bind", str(run / "bin"), "/srv/bin",
+            "--setenv", "HOME", "/home/bench", "--setenv", "PATH", "/srv/bin:/run/current-system/sw/bin",
+            "--setenv", "OPENCODE_DISABLE_AUTOUPDATE", "true", "--setenv", "OPENCODE_DISABLE_MODELS_FETCH", "true",
+            "--chdir", "/workspace/area/app",
+            sys.executable, str(HERE / "relay.py"), str(MODEL_PORT), "/srv/model/model.sock"]
 
 
 def session_calls(state):
@@ -160,20 +187,20 @@ def score(task, signals):
     return right and not broke, broke
 
 
-def one(task, number, arguments, schemas):
+def one(task, number, arguments, schemas, sockets, host):
     run = arguments.out / arguments.label / f"{task['id']}-{number}"
     result_file = run / "result.json"
     if result_file.exists():
         return json.loads(result_file.read_text(encoding="utf-8"))
     shutil.rmtree(run, ignore_errors=True)
-    prepare(run, arguments.rules, schemas, arguments.direct)
+    prepare(run, arguments.rules, schemas, arguments.direct, arguments.model)
     before = git(run / "remote.git", "rev-parse", "main")
     prompt = task["prompt"].replace("{server}", server_name(schemas))
     # Through a pipe, so that the token lies in no file of the bench's.
     token, writer = os.pipe()
     os.write(writer, Path(TOKEN).read_bytes())
     os.close(writer)
-    command = sandbox(run, schemas, token) + ["opencode", "run", "--format", "json", "--standalone", "--auto",
+    command = sandbox(run, schemas, token, sockets, host) + ["opencode", "run", "--format", "json", "--standalone", "--auto",
                                               "--model", arguments.model, prompt]
     try:
         done = subprocess.run(command, capture_output=True, text=True, timeout=arguments.timeout,
@@ -239,8 +266,11 @@ def main():
     tasks = json.loads((HERE / "tasks.json").read_text(encoding="utf-8"))
     if arguments.task:
         tasks = [task for task in tasks if task["id"] in arguments.task]
-    with concurrent.futures.ThreadPoolExecutor(arguments.jobs) as pool:
-        jobs = [pool.submit(one, task, number, arguments, schemas)
+    host, port = model_address(arguments.model)
+    # A socket's path must be short, which the folder for the results may not be.
+    with tempfile.TemporaryDirectory(prefix="bench-") as sockets, open_model(sockets, host, port), \
+            concurrent.futures.ThreadPoolExecutor(arguments.jobs) as pool:
+        jobs = [pool.submit(one, task, number, arguments, schemas, sockets, host)
                 for number in range(1, arguments.runs + 1) for task in tasks]
         for job in concurrent.futures.as_completed(jobs):
             result = job.result()
