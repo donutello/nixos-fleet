@@ -25,6 +25,8 @@ import tickets
 
 ATTEMPTS = 4
 BROKEN_REPLIES = 6
+# The line a session ends with when its ticket's Touches are too narrow; models like to bold it.
+NEEDS_FILES = re.compile(r"^[*` ]*NEEDS-FILES:[*` ]*(.+?)[*` ]*$", re.MULTILINE)
 
 
 class RunError(Exception):
@@ -348,6 +350,8 @@ Goal:
 The original ticket is at {paths / 'ticket.md'}. Served spec snapshots are below {paths / 'spec'}.
 Repository checkouts and the authoritative path map are in {paths / 'paths.json'}.
 Edit only the ticket's declared Touches. Do not edit ticket state, other tickets or run metadata.
+If a proper fix needs a file outside the Touches, do not work around it: stop, and end your answer with a line
+`NEEDS-FILES: <repository:path, ...> because <why>`. That is a good answer; a workaround is not.
 Finish the smallest complete change and leave it in the worktree: the runner commits it and runs the Check.
 End with a few sentences on what you did and why, and what you tried that didn't work; they go into the ticket's notes.
 
@@ -724,6 +728,15 @@ Check:
                     )
                 time.sleep(max(reply.get("retry_after", 0), 15 * 2**broken))
             self.commit(ticket)
+            wanted = NEEDS_FILES.search(reply["answer"])
+            if wanted:
+                # Not a failed attempt: only the caller may widen the Touches, so no retry can help.
+                account = reply["answer"][-1500:]
+                self.store.update(ticket.id, lambda current: current.append_note(f"The session stopped: {account}"))
+                return "failed", (
+                    f"A proper fix needs files outside the Touches: {wanted[1].strip()}\n"
+                    "Widen the Touches and replan, or do it yourself."
+                )
             passed, evidence = self.run_check(ticket)
             ticket = self.store.get(ticket.id)
             attempts = int(ticket.data.get("attempts", 0)) + 1
@@ -1176,7 +1189,7 @@ def work_ticket(configuration, workspace, identifier):
         elif outcome == "failed":
             runner.notice(
                 runner.project,
-                f"Ticket {identifier} failed its last Check and waits for its person.\n{note}",
+                f"Ticket {identifier} failed and waits for its person.\n{note}",
                 f"failed:{runner.project}:{identifier}:{time.time_ns()}",
             )
     except ReplanRequired as error:
