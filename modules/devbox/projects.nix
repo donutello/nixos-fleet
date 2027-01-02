@@ -85,16 +85,6 @@ let
     '';
   };
 
-  # The audits it prints of a published skill come only with its telemetry on, and claude-mem's module switches
-  # every program's off.
-  skillsProgram = pkgs.writeShellApplication {
-    name = "skills";
-    text = ''
-      unset DISABLE_TELEMETRY DO_NOT_TRACK
-      exec ${lib.getExe pkgs.skills} "$@"
-    '';
-  };
-
   containerModule =
     { config, devbox, ... }:
     let
@@ -147,7 +137,7 @@ let
           approvalRequest
           project
           projectCheck
-          skillsProgram
+          pkgs.skills
         ];
       };
 

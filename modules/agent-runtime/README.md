@@ -12,11 +12,12 @@ into the box is in their hands too: tokens in the home folder, and an SSH agent 
 boundary is between the box and the servers (ADR-0023). Do not forward an SSH agent that opens a server's root account
 to a box, unless the agents are meant to have it.
 
-Their general-purpose subagents, private memories and Codex's multi-agent features stay off, by settings the box manages.
+Their private memories stay off, by settings the box manages, and so do opencode's subagents.
 
-One of these a person can turn on for their own box: Claude Code's subagents, with `claudeCodeSubagents = true;` in their
-`fleet.people` entry. Such a subagent waits for no place in the box's queue and uses up its person's own Claude plan, so
-the rules leave it to projects whose own instructions ask for it. A project picks the subagents' model in its
+Claude Code's subagents are off unless a person turns them on for their own box, with `claudeCodeSubagents = true;` in
+their `fleet.people` entry. Codex's are on. Such a subagent waits for no place in the box's queue and uses up its
+person's own plan, so the rules have agents hand work to `delegate` and use their own only when their person says so.
+A project picks Claude's subagent model in its
 `.claude/settings.json`: `CLAUDE_CODE_SUBAGENT_MODEL` and, to hold every subagent to it, `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`.
 
 `~/.agents/me.md` steers every agent in every project, so the box mounts it read-only and a change waits for its
@@ -68,8 +69,8 @@ Use `delegate` for the one supported handoff path. A delegated task is a small, 
 capacity like any other session and returns its check command and output as evidence. A delegated task cannot delegate
 again.
 
-Do not enable the agents' general-purpose built-in subagents or add another handoff mechanism. Claude Code's, where a
-person turned them on, are the exception above.
+`delegate` is strongly advised. An agent uses its built-in subagents only when its person says so, whatever its harness
+says about them. Do not add another handoff mechanism.
 
 ## Where a lesson belongs
 
@@ -109,8 +110,8 @@ agent-runtime-check
 
 The check fails rather than merely printing a warning. It verifies:
 
-- the managed settings: unrestricted Claude Code and Codex, no private memories, no general-purpose subagents except
-  Claude Code's for a person who turned them on;
+- the managed settings: unrestricted Claude Code and Codex, no private memories, Claude Code's subagents only
+  for a person who turned them on;
 - Claude Code's managed-settings source;
 - Codex's enforcement against a deliberate project override;
 - opencode's managed configuration;

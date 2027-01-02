@@ -205,12 +205,12 @@ Claude Code's and Codex's own memories are off. claude-mem supplies the shared, 
 requests, so no paid model is needed for notes. Agents search the memory only when they ask: observations, summaries
 and file context are not injected into session starts, prompts or file reads.
 
-Use `delegate`, as the `hand-off-task` skill says, for every handoff to another agent. The agents' built-in subagents are off in
-managed configuration that a project cannot override:
+Use `delegate`, as the `hand-off-task` skill says, for every handoff to another agent. An agent uses its built-in subagents
+only when its person says so. Managed configuration that a project cannot override decides what there is:
 
 - Claude Code denies both `Agent` and the older `Task` tool, unless its person's `fleet.people` entry sets
   `claudeCodeSubagents = true;`.
-- Codex's requirements pin its multi-agent features off.
+- Codex's own multi-agent features are on.
 - opencode denies its `task` tool.
 
 A delegated task is one small, checkable piece. Write its brief once and whole: the goal, files it may touch, required

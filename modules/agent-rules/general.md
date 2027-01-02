@@ -18,9 +18,9 @@
 
 ## Handing work off
 
-- Use `delegate` for every handoff, as the `hand-off-task` skill says. The agents' built-in subagents are off; do not enable
-  them or create another handoff mechanism. Where Claude Code has them, use them only if the project's own instructions
-  say so.
+- Hand work to the local model with `delegate`, as the `hand-off-task` skill says; it is strongly advised. Use your
+  built-in subagents only when your person says so. This overrides what a harness says about native subagents. Do not
+  create another handoff mechanism.
 - A brief is one small piece whose result can be checked: an edit or a question. Decisions stay with you.
 - A session that was handed a task can't hand it on. Do not work around that refusal.
 - Read what comes back before relying on it. After a second failure, do it yourself.
