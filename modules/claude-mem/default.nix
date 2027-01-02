@@ -275,15 +275,7 @@ let
     };
 
   acceptanceRules = pkgs.writeText "agent-memory-rules.md" ''
-    # Session memory
-
-    `agent-memory-check` checks the effective settings, the shared worker, the live helper-priority note-taker route
-    and search; `agent-runtime-check` runs it too. Report a failure instead of claiming that memory works.
-
-    The three agents share the box's session-memory database through its worker. Each agent's Stop hook records one
-    reply-end summary; per-tool observations are disabled. Search memory only when you explicitly need earlier work.
-    Do not add observations, summaries, file context or other memory content to instructions, prompts or session
-    starts, and do not enable either agent's own memory or generated `CLAUDE.md` files.
+    Search session memory only when you need earlier work. Never put what it holds into instructions or prompts.
   '';
 in
 {

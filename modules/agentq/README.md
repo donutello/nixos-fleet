@@ -161,6 +161,8 @@ For each admitted ticket, agentq:
 2. Creates `worktrees/<ticket-id>/`, with a `agentq/<ticket-id>` branch in each involved repository, cut from its target. Git worktrees use relative paths.
 3. Copies the ticket, served spec snapshots and repository path map into the worktree's private `.agentq/` directory.
 4. Starts or resumes the selected agent through `boxq`'s granted model route. The session edits only the declared Touches.
+   A session that finds a proper fix needs other files ends its answer with `NEEDS-FILES:`. The ticket then fails at
+   once, without retries, and the note names the files: widen the Touches and `replan`, or do it yourself.
 5. Commits what the session left to the ticket's branch and compares it with the Touches: a change elsewhere counts as a
    failed Check, without running it. Otherwise runs the Check and saves its output.
 

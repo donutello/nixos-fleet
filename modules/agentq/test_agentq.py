@@ -25,7 +25,9 @@ count = len(list(folder.glob("prompt-*")))
 (folder / f"arguments-{{count}}").write_text(" ".join(sys.argv[1:]))
 step = json.loads((folder / "steps.json").read_text())[count]
 subprocess.run(["bash", "-c", step], check=True)
-print(json.dumps({{"type": "text", "sessionID": f"s{{count}}", "part": {{"text": f"did step {{count}}"}}}}))
+answer = pathlib.Path("../answer")
+text = answer.read_text() if answer.exists() else f"did step {{count}}"
+print(json.dumps({{"type": "text", "sessionID": f"s{{count}}", "part": {{"text": text}}}}))
 """
 
 BOXQ = """
@@ -154,6 +156,15 @@ class Tickets(unittest.TestCase):
         self.agentq("replan", identifier)
         self.agentq("run", "--once", steps=["echo x > app/c", "rm app/c; echo two >> app/a"])
         self.assertTrue(self.state(identifier)["waiting-for-review"])
+
+    def test_a_session_that_needs_more_files_goes_back_to_the_caller(self):
+        identifier = self.ticket("true", touches="app:a")
+        self.agentq("replan", identifier)
+        self.agentq("run", "--once", steps=["echo 'NEEDS-FILES: app:c because the bug is there' > ../answer"])
+        state = self.state(identifier)
+        self.assertTrue(state["failed"])
+        self.assertFalse(state["waiting-for-review"])
+        self.assertIn("app:c because the bug is there", (self.workspace / "tickets" / f"{identifier}.md").read_text())
 
     def test_a_folder_touch_overlaps_what_is_in_it(self):
         def ticket(*touches):

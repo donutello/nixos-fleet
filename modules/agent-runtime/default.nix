@@ -48,13 +48,8 @@ let
   ];
 
   runtimeRules = pkgs.writeText "agent-runtime-rules.md" ''
-    # Agent runtime
-
-    At the start of a session, run `agent-runtime-check --if-changed`. It returns at once unless the agents, their
-    managed settings or opencode's jail changed since it last passed; then it checks them and claude-mem. Report a
-    failure rather than claiming that those settings or memory work.
-
-    Do not enable the agents' private memories or approval prompts.
+    At the start of a session, run `agent-runtime-check --if-changed` and report a failure. Never enable the agents'
+    private memories or approval prompts.
   '';
 
   containerModule =
