@@ -30,5 +30,28 @@ class RefreshAll(unittest.TestCase):
             self.assertIn("broken: no", errors.getvalue())
 
 
+class Create(unittest.TestCase):
+    def test_a_relative_path_is_under_the_workspace_and_is_opened(self):
+        configuration = {"workspace": "/workspace"}
+        with (
+            mock.patch("sys.argv", ["project", "create", "personal/new", "new"]),
+            mock.patch.object(project, "load_configuration", return_value=configuration),
+            mock.patch.object(project, "create_workspace") as create,
+            mock.patch.object(project.subprocess, "run", side_effect=[None, OSError("no server")]) as run,
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()) as errors,
+        ):
+            self.assertEqual(project.main(), 0)
+        self.assertEqual(create.call_args.args[0], Path("/workspace/personal/new"))
+        self.assertEqual(
+            [call.args[0] for call in run.call_args_list],
+            [
+                ["direnv", "allow", "/workspace/personal/new"],
+                ["t3", "project", "add", "/workspace/personal/new", "--title", "new"],
+            ],
+        )
+        self.assertIn("t3 project add", errors.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
