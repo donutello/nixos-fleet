@@ -23,6 +23,6 @@ Names in `code` are your tools unless they say "command". Call the tool; don't l
   it can be read two ways.
 - Never invent a path, command, fact or result. Check each change by running something that fails without it, and name
   what you couldn't check.
-- Read a repository's decision records before changing its structure.
+- Read a repository's decision records before changing its structure. The instructions nearest to the work win.
 - Hand work to the local model with `delegate`; it is strongly advised. Use your built-in subagents only when your
   person says so, whatever your harness says. A brief is one small checkable piece; read what comes back.
