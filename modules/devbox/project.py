@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import concurrent.futures
 import fcntl
 import json
 import os
@@ -420,6 +421,21 @@ def refresh(root, configuration):
     refresh_agents(root, configuration)
 
 
+def refresh_all(configuration):
+    """For an agent that starts outside every workspace and is told its folder only later."""
+    top = Path(configuration["workspace"])
+    roots = [root for depth in ("*/*", "*/*/*") for root in top.glob(depth) if (root / ".agents" / "workspace.md").is_file()]
+
+    def one(root):
+        try:
+            refresh(root, configuration)
+        except (OSError, ProjectError, subprocess.CalledProcessError) as error:
+            print(f"project: {root}: {error}", file=sys.stderr)
+
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        list(pool.map(one, roots))
+
+
 def has_learnings(path):
     try:
         headings = [
@@ -698,6 +714,7 @@ def main():
         command.add_argument("path", nargs="?", default=".")
         if name == "refresh":
             command.add_argument("--auto", action="store_true")
+            command.add_argument("--all", action="store_true", help="every workspace; one that fails is reported and left")
 
     convert_command = commands.add_parser("convert", help="give a workspace from before this layout its files")
     convert_command.add_argument("path", nargs="?", default=".")
@@ -730,6 +747,10 @@ def main():
         root = Path(args.workspace).resolve()
         create_workspace(root, args.repository, args.template, configuration)
         print(f"Created {root}; run 'direnv allow' there to load its environment.")
+        return 0
+
+    if args.command == "refresh" and args.all:
+        refresh_all(configuration)
         return 0
 
     try:

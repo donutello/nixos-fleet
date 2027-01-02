@@ -121,7 +121,10 @@ let
       );
       project = pkgs.writeShellApplication {
         name = "project";
+        # An agent's shells load .envrc, which refreshes, before each command; its session refreshed when it started.
+        # Answered here, since starting Python alone would cost each command a tenth of a second.
         text = ''
+          [ "''${1-}" != refresh ] || [ -z "''${PROJECT_REFRESHED-}" ] || exit 0
           exec ${pkgs.python3}/bin/python3 ${projectPython} --config /etc/devbox/project.json "$@"
         '';
       };

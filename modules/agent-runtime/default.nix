@@ -117,17 +117,43 @@ let
         }
       );
 
+      direnv = lib.getExe config.programs.direnv.package;
+
+      # For each shell an agent opens, since one agent process serves several folders. Only that shell loads the
+      # folder's environment: what it starts inherits it, and direnv reads .envrc with bash, which would come back here.
+      shellEnvironment = pkgs.writeText "agent-shell-environment.sh" ''
+        unset BASH_ENV
+        eval "$(PROJECT_REFRESHED=1 ${direnv} export bash 2>/dev/null)"
+      '';
+
+      # What a login's shell does on entering a folder, for a session that has no shell before it. Its output is kept
+      # off stdin and stdout, which carry the agent's protocol, and no failure stops the session.
+      folderEnvironment = pkgs.writeText "agent-folder-environment.sh" ''
+        export DIRENV_CONFIG=/etc/direnv PATH="$PATH:/run/current-system/sw/bin"
+        # Codex and opencode start in the home folder and hear of their workspace later.
+        case $PWD/ in
+          ${workspace}/*) ${pkgs.coreutils}/bin/timeout 60 project refresh --auto </dev/null >&2 || true ;;
+          *) ${pkgs.coreutils}/bin/timeout 60 project refresh --all </dev/null >&2 || true ;;
+        esac
+        # Loaded here, the shells of this folder find it done; .envrc takes too long to run before every command.
+        eval "$(PROJECT_REFRESHED=1 ${pkgs.coreutils}/bin/timeout 60 ${direnv} export bash </dev/null 2>/dev/null)"
+        export BASH_ENV=${shellEnvironment}
+      '';
+
       # t3code runs as a service, which has none of the login's variables.
       sessionWrapper =
         agent: program:
         pkgs.writeShellScript "agent-session-${agent}-${person}" ''
           export CLAUDE_CONFIG_DIR=${home}/.claude HOME=${home}
+          . ${folderEnvironment}
           exec ${program} "$@"
         '';
 
       claudeWrapper = sessionWrapper "claude" claudeProgram;
       codexWrapper = sessionWrapper "codex" codexProgram;
       opencodeWrapper = pkgs.writeShellScript "agent-session-opencode-${person}" ''
+        export HOME=${home}
+        . ${folderEnvironment}
         exec ${pkgs.python3}/bin/python3 ${./session-jail.py} --config ${runtimeData} -- ${opencodeProgram} "$@"
       '';
 

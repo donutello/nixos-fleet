@@ -54,6 +54,14 @@ must reach every new session goes in `homelab.devbox.systemInstructions` instead
 and Codex as its developer instructions. opencode doesn't get it; what it must know comes with its tools, and a tool
 server marked `everywhere` is in its managed settings.
 
+## A T3 session's folder
+
+A T3 session has no login shell before it, so its wrapper does what one would: it refreshes the workspace and loads the
+folder's direnv environment, and it sets `BASH_ENV` so that each of the agent's shells loads the environment of the
+folder it runs in. Codex and opencode start in the home folder and are told their workspace later, so for them every
+workspace is refreshed. The shells set `PROJECT_REFRESHED`, which makes the `project refresh` in `.envrc` do nothing:
+it already ran, and would add a quarter of a second to every command. A blocked `.envrc` stays blocked; nothing here allows one.
+
 ## Handing work off
 
 Use `delegate` for the one supported handoff path. A delegated task is a small, checkable piece of work, waits for box
