@@ -103,10 +103,10 @@ def prepare(run, rules, schemas, direct):
 
 
 def sandbox(run, schemas, token):
-    """Nothing of the box but its programs and the model's token: no home, keys, sockets or workspaces."""
+    """No home, keys or workspaces, and no way to signal the box's processes. The network stays: the model is on it."""
     resolver = os.path.realpath("/etc/resolv.conf")
     system = os.path.realpath("/run/current-system")
-    command = ["bwrap", "--unshare-user", "--unshare-ipc", "--die-with-parent", "--new-session", "--clearenv",
+    command = ["bwrap", "--unshare-user", "--unshare-ipc", "--unshare-pid", "--die-with-parent", "--new-session", "--clearenv",
                "--ro-bind", "/nix", "/nix", "--ro-bind", "/etc", "/etc", "--ro-bind", str(run / "etc"), "/etc/opencode",
                "--bind", "/proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--symlink", system, "/run/current-system",
                "--ro-bind", "/usr", "/usr", "--ro-bind", "/bin", "/bin", "--ro-bind-data", str(token), TOKEN,
