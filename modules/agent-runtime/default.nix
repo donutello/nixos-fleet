@@ -116,12 +116,7 @@ let
 
       direnv = lib.getExe config.programs.direnv.package;
 
-      # For each shell an agent opens, since one agent process serves several folders. Only that shell loads the
-      # folder's environment: what it starts inherits it, and direnv reads .envrc with bash, which would come back here.
-      shellEnvironment = pkgs.writeText "agent-shell-environment.sh" ''
-        unset BASH_ENV
-        eval "$(PROJECT_REFRESHED=1 ${direnv} export bash 2>/dev/null)"
-      '';
+      shellEnvironment = pkgs.replaceVars ./shell-environment.sh { inherit direnv; };
 
       # What a login's shell does on entering a folder, for a session that has no shell before it. Its output is kept
       # off stdin and stdout, which carry the agent's protocol, and no failure stops the session.
