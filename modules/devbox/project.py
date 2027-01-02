@@ -372,12 +372,9 @@ def assembled_agents(root, configuration):
     workspace = workspace_path.read_text(encoding="utf-8").strip()
     header = f"""# Assembled workspace instructions
 
-This read-only file is rebuilt by `project refresh`; do not edit it. A lesson belongs in a repo's `AGENTS.md` only
-when it would make sense to a stranger's clone on another machine. A lesson about this box, workspace or workflow
-belongs in `.agents/workspace.md`. A lesson about {configuration['person']} in every project is requested with
-`approval-request {configuration['host']} {configuration['meVerb']} '<line>'`; agents never edit `.agents/me.md`.
-`devbox-me-replace-{configuration['person']} '<old line>' '<new line>'` and `devbox-me-remove-{configuration['person']} '<line>'` change and drop one.
-Each editable instruction file ends with its `## Learnings` list. Add one concrete line and say where it went."""
+Built by `project refresh`; edit its sources. A lesson about {configuration['person']} in every project is asked for with
+`approval-request {configuration['host']} {configuration['meVerb']} '<line>'` (also `devbox-me-replace-` and `devbox-me-remove-`);
+never edit `.agents/me.md`."""
     servers, states = selection(root, configuration)
     parts = [header, general]
     parts.extend(
