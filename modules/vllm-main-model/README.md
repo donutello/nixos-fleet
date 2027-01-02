@@ -126,6 +126,16 @@ A failed download leaves the previous revision in place. See the [model-files RE
   the first word of the answer. Give short answers about 2,000 tokens more.
 - `chat_template_kwargs` is refused with HTTP 400.
 
+## Upstream
+
+Plain vLLM can't replace the port yet. On 2027-01-02, none of the Mistral 5 kernels under
+`vllm/models/mistral/mistral5/nvidia/` on vLLM's main branch named SM80 or Ampere, these cards' generation; those that
+name a generation name SM90 and newer. This comes from reading the source: plain vLLM wasn't run on the cards. When it
+gains SM80 kernels for this model, try the plain image of that commit first.
+
+The `Containerfile`'s edit of `mtp.py` is [vLLM #75718](https://github.com/vllm-project/vllm/pull/75718), merged on
+2026-12-22: drop it with the first image whose vLLM commit contains it.
+
 ## Upgrade
 
 The nightly image, the port's commit and the weights belong together; change them in one commit.
